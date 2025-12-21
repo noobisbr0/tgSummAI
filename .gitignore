@@ -7,3 +7,5 @@ py_part/share
 py_part/__pycache__
 py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
 py_part/lib64
+.repomixignore
+repomix-output.xml

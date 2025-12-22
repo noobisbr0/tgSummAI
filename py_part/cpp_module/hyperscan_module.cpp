@@ -4,6 +4,8 @@
 #include <vector>
 #include <algorithm>
 #include <functional>
+#include <iomanip>
+#include <sstream>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -44,15 +46,22 @@ std::string getShortHash(const std::string& word) {
     std::hash<std::string> hasher;
     size_t hash_value = hasher(word);
 
-    std::string hash_str = std::to_string(hash_value);
+    // Конвертируем в шестнадцатеричный формат
+    std::stringstream ss;
+    ss << std::hex << hash_value;
+    std::string hash_str = ss.str();
+
+    // Если длина больше 7 символов — обрезаем
     if (hash_str.length() > 7) {
         hash_str = hash_str.substr(0, 7);
     } else {
-        // если меньше 7 цифр дополняем нулями слева
+        // Если меньше 7 символов — дополняем нулями слева
         hash_str = std::string(7 - hash_str.length(), '0') + hash_str;
     }
+
     return hash_str;
 }
+
 
 std::vector<std::string> hyperscan_process(
     const int N,

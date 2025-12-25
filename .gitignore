@@ -9,3 +9,57 @@ py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
 py_part/lib64
 .repomixignore
 repomix-output.xml
+.env
+venv/
+env/
+py_part/telegram-summary-bot/.env
+py_part/telegram-summary-bot/venv/
+py_part/telegram-summary-bot/env/
+
+# Python
+py_part/telegram-summary-bot/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+py_part/telegram-summary-bot/.Python
+py_part/telegram-summary-bot/build/
+py_part/telegram-summary-bot/develop-eggs/
+py_part/telegram-summary-bot/dist/
+py_part/telegram-summary-bot/downloads/
+py_part/telegram-summary-bot/eggs/
+py_part/telegram-summary-bot/.eggs/
+py_part/telegram-summary-bot/lib/
+py_part/telegram-summary-bot/lib64/
+py_part/telegram-summary-bot/parts/
+py_part/telegram-summary-bot/sdist/
+py_part/telegram-summary-bot/var/
+py_part/telegram-summary-bot/wheels/
+py_part/telegram-summary-bot/*.egg-info/
+py_part/telegram-summary-bot/.installed.cfg
+py_part/telegram-summary-bot/*.egg
+
+# Logs and databases
+py_part/telegram-summary-bot/logs/
+py_part/telegram-summary-bot/*.log
+py_part/telegram-summary-bot/data/
+
+# Backups
+py_part/telegram-summary-bot/backups/
+
+# Docker
+py_part/telegram-summary-bot/.docker/
+
+# IDE
+py_part/telegram-summary-bot/.idea/
+py_part/telegram-summary-bot/.vscode/
+py_part/telegram-summary-bot/*.swp
+py_part/telegram-summary-bot/*.swo
+
+# Docker
+py_part/telegram-summary-bot/docker-compose.override.yml
+py_part/telegram-summary-bot/*.dockerfile
+py_part/telegram-summary-bot/docker-compose.prod.yml
+
+# Локальные данные Docker
+py_part/telegram-summary-bot/data/
+py_part/telegram-summary-bot/logs/

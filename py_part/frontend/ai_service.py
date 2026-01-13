@@ -103,7 +103,8 @@ class AIService:
                 
                 all_ner_groups.update(cleaned_result["ner_groups"])
                 
-                formatted_messages.append(f"{sender}: {cleaned_text}")
+                # Markdown форматирование
+                formatted_messages.append(f"**{sender}**: {cleaned_text}")
                 
                 self.logger.debug(f"Сообщение обработано: {len(cleaned_result['mapping'])} сущностей")
         
@@ -122,12 +123,21 @@ class AIService:
             if not formatted_messages:
                 return "Нет текстовых сообщений для суммаризации."
             
-            system_prompt = "Ты - помощник, который создает краткие и информативные резюме обсуждений в Telegram на русском языке."
+            system_prompt = """Ты - помощник, который создает краткие и информативные резюме обсуждений в Telegram на русском языке. 
+            Используй Markdown форматирование в ответах:
+            - **жирный текст** для выделения ключевых моментов
+            - *курсив* для дополнительных комментариев
+            - Используй маркированные списки с символами • или -
+            - Разделяй секции с помощью заголовков
+            - Используй переносы строк для разделения параграфов
+            
+            Формат ответа должен быть красивым и читаемым в Markdown."""
+            
             user_prompt = """
             Ниже приведены сообщения из чата Telegram. Пожалуйста, создай краткое резюме обсуждения на русском языке, 
-            выделив основные темы, решения и важные моменты. Используй маркированный список.
+            выделив основные темы, решения и важные моменты. Используй **Markdown форматирование** для лучшей читаемости.
             
-            Сообщения:
+            **Сообщения:**
             """ + "\n".join(formatted_messages)
             
             api_messages = [
@@ -171,18 +181,26 @@ class AIService:
             if not formatted_messages:
                 return "Нет текстовых сообщений для анализа тем."
             
-            system_prompt = "Ты - аналитик, который выявляет основные темы и тренды в обсуждениях на русском языке."
+            system_prompt = """Ты - аналитик, который выявляет основные темы и тренды в обсуждениях на русском языке.
+            Используй **Markdown форматирование** для структурирования ответа:
+            - **Жирный текст** для заголовков разделов
+            - *Курсив* для комментариев и наблюдений
+            - Маркированные списки для перечисления
+            - Используй эмодзи для визуального выделения
+            - Разделяй параграфы пустыми строками
+            """
+            
             user_prompt = """
             Ниже приведены сообщения из чата Telegram. Пожалуйста, проанализируй эти сообщения и выдели:
             
-            1. Основные темы обсуждения (3-5 тем)
-            2. Ключевые вопросы или проблемы
-            3. Общее настроение обсуждения
-            4. Наиболее активные участники и их роли
+            **Основные темы обсуждения (3-5 тем)**
+            **Ключевые вопросы или проблемы**
+            **Общее настроение обсуждения**
+            **Наиболее активные участники и их роли**
             
-            Представь результат анализа в структурированном виде на русском языке.
+            Используй **Markdown форматирование** для лучшей читаемости. 
             
-            Сообщения:
+            **Сообщения:**
             """ + "\n".join(formatted_messages)
             
             api_messages = [
@@ -240,7 +258,7 @@ class AIService:
                     
                     # Восстанавливаем сообщение
                     restored_msg = self.data_cleaner.restore_text(cleaned_msg, all_mapping, all_ner_groups)
-                    restored_messages.append(f"[{date_str}] {sender}: {restored_msg}")
+                    restored_messages.append(f"**[{date_str}] {sender}**: {restored_msg}")
                 
                 return "\n".join(restored_messages)
             
@@ -262,8 +280,33 @@ class AIService:
                 return json.dumps(cleaned_messages, ensure_ascii=False, indent=2, default=str)
             
             elif format_type == "summary":
-                # Создаем краткое резюме
-                return await self.summarize_text(messages)
+                # Создаем краткое резюме с Markdown форматированием
+                system_prompt = """Создай красивое резюме на русском языке с использованием **Markdown форматирования**.
+                Используй:
+                - **Жирный текст** для заголовков
+                - Маркированные списки
+                - *Курсив* для выделения
+                - Эмодзи для визуального оформления
+                - Разделяй параграфы пустыми строками
+                """
+                
+                formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
+                
+                user_prompt = f"Создай краткое маркированное резюме на русском языке для этих сообщений:\n\n" + "\n".join(formatted_messages)
+                
+                api_messages = [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ]
+                
+                summary = await self._make_openrouter_request(api_messages, max_tokens=400)
+                
+                # Восстанавливаем оригинальные сущности
+                if all_mapping:
+                    restored_summary = self.data_cleaner.restore_text(summary, all_mapping, all_ner_groups)
+                    return restored_summary
+                
+                return summary
             
             else:
                 return "Неподдерживаемый формат экспорта."

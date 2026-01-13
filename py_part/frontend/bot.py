@@ -7,6 +7,7 @@ from datetime import datetime
 from telegram import Update, Bot, Message
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 from telegram.error import TelegramError, BadRequest
+from telegram.constants import ParseMode
 import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
@@ -179,6 +180,23 @@ async def get_recent_messages_from_storage(chat_id: int, limit: int = 15) -> lis
         logger.error(f"Ошибка при получении сообщений из хранилища: {e}")
         return []
 
+def escape_markdown_simple(text: str) -> str:
+    """Простое экранирование для обычного Markdown в Telegram"""
+    if not text:
+        return text
+    
+    # Для обычного Markdown нужно экранировать только _, *, `, [
+    escape_chars = r'_*`['
+    result = []
+    
+    for char in text:
+        if char in escape_chars:
+            result.append('\\' + char)
+        else:
+            result.append(char)
+    
+    return ''.join(result)
+
 @command_handler
 async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /summarize"""
@@ -230,16 +248,23 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         summary = await ai_service.summarize_text(messages)
         
+        # Экранируем для обычного Markdown
+        escaped_summary = escape_markdown_simple(summary)
+        
         # Отправка резюме пользователю
-        await processing_message.edit_text(f"💬 Резюме обсуждения ({len(messages)} сообщений):\n\n{summary}")
+        await processing_message.edit_text(
+            f"💬 Резюме обсуждения ({len(messages)} сообщений):\n\n{escaped_summary}",
+            parse_mode=ParseMode.MARKDOWN
+        )
         
         logger.info(f"Суммаризация завершена успешно для чата {chat_id}")
     
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /summarize: {e}", exc_info=True)
+        error_msg = escape_markdown_simple(f"Произошла ошибка при создании резюме: {str(e)[:100]}\n\nПожалуйста, проверьте права бота в чате.")
         await processing_message.edit_text(
-            f"Произошла ошибка при создании резюме: {str(e)[:100]}\n\n"
-            "Пожалуйста, проверьте права бота в чате."
+            error_msg,
+            parse_mode=ParseMode.MARKDOWN
         )
 
 @command_handler
@@ -275,12 +300,22 @@ async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         topics_analysis = await ai_service.analyze_topics(messages)
         
+        # Экранируем для обычного Markdown
+        escaped_analysis = escape_markdown_simple(topics_analysis)
+        
         # Отправка результата пользователю
-        await processing_message.edit_text(f"📊 Анализ тем обсуждения ({len(messages)} сообщений):\n\n{topics_analysis}")
+        await processing_message.edit_text(
+            f"📊 Анализ тем обсуждения ({len(messages)} сообщений):\n\n{escaped_analysis}",
+            parse_mode=ParseMode.MARKDOWN
+        )
     
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /topics: {e}")
-        await processing_message.edit_text("Произошла ошибка при анализе тем. Пожалуйста, попробуйте позже.")
+        error_msg = escape_markdown_simple("Произошла ошибка при анализе тем. Пожалуйста, попробуйте позже.")
+        await processing_message.edit_text(
+            error_msg,
+            parse_mode=ParseMode.MARKDOWN
+        )
         
         # Уведомление администратора о проблеме
         error_message = f"Ошибка при выполнении команды /topics:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
@@ -307,7 +342,8 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     "/export text - экспорт в текстовом формате\n"
                     "/export json - экспорт в JSON\n"
                     "/export summary - экспорт в виде резюме\n"
-                    "/export json 30 - экспорт 30 сообщений в JSON"
+                    "/export json 30 - экспорт 30 сообщений в JSON",
+                    parse_mode=ParseMode.MARKDOWN
                 )
                 return
         
@@ -334,8 +370,6 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         export_data = await ai_service.export_chat_data(messages, format_type)
         
-        # ... остальной код без изменений
-        
         # Отправка результата
         if format_type == "json" and len(export_data) > 4000:
             # Если JSON слишком большой, отправляем как файл
@@ -359,7 +393,11 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await processing_message.edit_text(f"📤 Экспорт {len(messages)} сообщений. Сообщение слишком длинное, отправляю частями...")
             
             for i, chunk in enumerate(chunks, 1):
-                await update.message.reply_text(f"Часть {i}/{len(chunks)}:\n\n{chunk}")
+                escaped_chunk = escape_markdown_simple(chunk)
+                await update.message.reply_text(
+                    f"Часть {i}/{len(chunks)}:\n\n{escaped_chunk}",
+                    parse_mode=ParseMode.MARKDOWN
+                )
             
             await processing_message.delete()
         else:
@@ -370,13 +408,20 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "summary": "виде краткого резюме"
             }
             
+            escaped_data = escape_markdown_simple(export_data)
+            
             await processing_message.edit_text(
-                f"📤 Экспорт {len(messages)} сообщений в {format_names.get(format_type, 'текстовом формате')}:\n\n{export_data}"
+                f"📤 Экспорт {len(messages)} сообщений в {format_names.get(format_type, 'текстовом формате')}:\n\n{escaped_data}",
+                parse_mode=ParseMode.MARKDOWN
             )
     
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /export: {e}")
-        await processing_message.edit_text("Произошла ошибка при экспорте данных. Пожалуйста, попробуйте позже.")
+        error_msg = escape_markdown_simple("Произошла ошибка при экспорте данных. Пожалуйста, попробуйте позже.")
+        await processing_message.edit_text(
+            error_msg,
+            parse_mode=ParseMode.MARKDOWN
+        )
         
         # Уведомление администратора о проблеме
         error_message = f"Ошибка при выполнении команды /export:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
@@ -398,12 +443,12 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         # Формируем сообщение
         stats_message = (
-            f"📊 **Статистика сохраненных сообщений**\n\n"
-            f"**Общая статистика:**\n"
+            f"📊 *Статистика сохраненных сообщений*\n\n"
+            f"*Общая статистика:*\n"
             f"• Всего чатов: {stats_data['total_chats']}\n"
             f"• Всего сообщений: {stats_data['total_messages']}\n"
             f"• Директория: `{stats_data['storage_dir']}`\n\n"
-            f"**Статистика текущего чата (ID: {chat_id}):**\n"
+            f"*Статистика текущего чата (ID: {chat_id}):*\n"
             f"• Сообщений сохранено: {chat_message_count}\n"
         )
         
@@ -419,7 +464,10 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             stats_message += f"• Последнее сообщение: {date_str}\n"
         
-        await update.message.reply_text(stats_message)
+        await update.message.reply_text(
+            stats_message,
+            parse_mode=ParseMode.MARKDOWN
+        )
         
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /stats: {e}")
@@ -447,12 +495,13 @@ async def clear_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             # Запрос подтверждения
             await update.message.reply_text(
-                f"⚠️ **ВНИМАНИЕ: Очистка истории чата**\n\n"
+                f"⚠️ *ВНИМАНИЕ: Очистка истории чата*\n\n"
                 f"Вы собираетесь удалить все сохраненные сообщения для этого чата.\n"
                 f"Это действие необратимо!\n\n"
                 f"Для подтверждения используйте команду:\n"
                 f"`/clear_history confirm`\n\n"
-                f"Чат ID: {chat_id}"
+                f"Чат ID: {chat_id}",
+                parse_mode=ParseMode.MARKDOWN
             )
         
     except Exception as e:
@@ -543,8 +592,6 @@ async def main_async():
         application = Application.builder().token(TELEGRAM_TOKEN).build()
         application.bot_data['ai_service'] = ai_service  # <-- ИЗМЕНЕНИЕ ЗДЕСЬ
         
-        # ... остальной код без изменений
-        
         # Добавление обработчиков команд
         application.add_handler(CommandHandler("start", start))
         application.add_handler(CommandHandler("summarize", summarize))
@@ -605,8 +652,16 @@ def main():
             print("❌ Ошибка: TELEGRAM_TOKEN не задан")
             return
         
-        # Просто запускаем бота без инициализации AI
+        # Инициализируем ai_service
+        from ai_service import AIService
+        import asyncio
+        
+        ai_service = AIService()
+        asyncio.run(ai_service.initialize())
+        
+        # Просто запускаем бота
         application = Application.builder().token(TELEGRAM_TOKEN).build()
+        application.bot_data['ai_service'] = ai_service  # <-- ИЗМЕНЕНИЕ ЗДЕСЬ
         
         # Добавляем обработчики команд
         application.add_handler(CommandHandler("start", start))

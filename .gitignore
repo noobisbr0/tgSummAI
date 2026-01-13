@@ -63,3 +63,8 @@ py_part/telegram-summary-bot/docker-compose.prod.yml
 # Локальные данные Docker
 py_part/telegram-summary-bot/data/
 py_part/telegram-summary-bot/logs/
+
+*.conf
+*.json
+*.log
+*.txt

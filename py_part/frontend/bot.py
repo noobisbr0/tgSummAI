@@ -338,7 +338,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "• <code>/topics [количество]</code> - Анализ основных тем обсуждения\n"
             "• <code>/export &lt;формат&gt; [количество]</code> - Экспорт данных чата\n"
             "• <code>/stats</code> - Статистика сохраненных сообщений\n"
-            "• <code>/clear_history</code> - Очистить историю сообщений\n"
+           # "• <code>/clear_history</code> - Очистить историю сообщений\n"
             "• <code>/my_info</code> - Информация о вашем аккаунте\n\n"
             f"<b>📢 Используйте команды в групповых чатах!</b>\n"
             f"Результаты будут приходить сюда, в личные сообщения.\n\n"
@@ -1030,7 +1030,7 @@ async def main_async():
         application.add_handler(CommandHandler("topics", topics))
         application.add_handler(CommandHandler("export", export_chat))
         application.add_handler(CommandHandler("stats", stats))
-        application.add_handler(CommandHandler("clear_history", clear_history))
+        ## application.add_handler(CommandHandler("clear_history", clear_history))
         application.add_handler(CommandHandler("test_notification", test_notification))
         application.add_handler(CommandHandler("my_info", my_info))  # Новая команда
         
@@ -1112,7 +1112,7 @@ def main():
         application.add_handler(CommandHandler("topics", topics))
         application.add_handler(CommandHandler("export", export_chat))
         application.add_handler(CommandHandler("stats", stats))
-        application.add_handler(CommandHandler("clear_history", clear_history))
+        ## application.add_handler(CommandHandler("clear_history", clear_history))
         application.add_handler(CommandHandler("test_notification", test_notification))
         application.add_handler(CommandHandler("my_info", my_info))
         

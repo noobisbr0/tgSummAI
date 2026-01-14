@@ -415,7 +415,7 @@ async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @command_handler
 async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /export для экспорта данных чата"""
+    """Обработчик команды /export для экспорта данных чата в файлы"""
     user = update.effective_user
     chat_id = update.effective_chat.id
     
@@ -426,23 +426,38 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     
     try:
+        # Проверка аргументов
+        if not context.args:
+            await processing_message.edit_text(
+                "<b>📁 Экспорт данных чата</b>\n\n"
+                "<b>Использование:</b>\n"
+                "<code>/export text [количество]</code> - экспорт в текстовый файл (.txt)\n"
+                "<code>/export json [количество]</code> - экспорт в JSON файл (.json)\n"
+                "<code>/export summary [количество]</code> - экспорт резюме в текстовый файл\n\n"
+                "<b>Примеры:</b>\n"
+                "<code>/export text 50</code> - 50 сообщений в txt\n"
+                "<code>/export json</code> - все сообщения в json\n"
+                "<code>/export summary 30</code> - резюме 30 сообщений в txt",
+                parse_mode=ParseMode.HTML
+            )
+            return
+        
         # Получение формата экспорта
-        format_type = "text"  # По умолчанию
-        if context.args:
-            format_type = context.args[0].lower()
-            if format_type not in ["text", "json", "summary"]:
-                await processing_message.edit_text(
-                    "<b>⚠️ Неподдерживаемый формат</b>\n\n"
-                    "<b>Доступные форматы:</b>\n"
-                    "• <code>text</code> - экспорт в текстовом формате\n"
-                    "• <code>json</code> - экспорт в JSON\n"
-                    "• <code>summary</code> - экспорт в виде резюме\n\n"
-                    "<b>Примеры:</b>\n"
-                    "<code>/export text</code> - экспорт в текстовом формате\n"
-                    "<code>/export json 30</code> - экспорт 30 сообщений в JSON",
-                    parse_mode=ParseMode.HTML
-                )
-                return
+        format_type = context.args[0].lower()
+        if format_type not in ["text", "json", "summary"]:
+            await processing_message.edit_text(
+                "<b>⚠️ Неподдерживаемый формат</b>\n\n"
+                "<b>Доступные форматы:</b>\n"
+                "• <code>text</code> - экспорт в текстовый файл (.txt)\n"
+                "• <code>json</code> - экспорт в JSON файл (.json)\n"
+                "• <code>summary</code> - экспорт резюме в текстовый файл\n\n"
+                "<b>Примеры:</b>\n"
+                "<code>/export text 50</code>\n"
+                "<code>/export json</code>\n"
+                "<code>/export summary 30</code>",
+                parse_mode=ParseMode.HTML
+            )
+            return
         
         # Получение количества сообщений
         messages_count = DEFAULT_MESSAGES_COUNT
@@ -465,70 +480,111 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode=ParseMode.HTML
         )
         
-        # Экспорт данных
+        # Получаем ai_service
         ai_service = context.application.bot_data.get('ai_service')
         if ai_service is None:
             ai_service = AIService()
             await ai_service.initialize()
             context.application.bot_data['ai_service'] = ai_service
         
-        export_data = await ai_service.export_chat_data(messages, format_type)
+        # Создаем временный файл с нужным расширением
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         
-        # Отправка результата
-        if format_type == "json" and len(export_data) > 4000:
-            # Если JSON слишком большой, отправляем как файл
-            with tempfile.NamedTemporaryFile(suffix=".json", mode="w", delete=False, encoding="utf-8") as temp_file:
-                temp_file.write(export_data)
-                temp_file_path = temp_file.name
+        if format_type == "json":
+            # Получаем данные в формате JSON
+            data = await ai_service.export_chat_data(messages, "json", return_raw=True)
+            file_extension = ".json"
+            filename = f"chat_export_{chat_id}_{timestamp}.json"
+            mime_type = "application/json"
+        elif format_type == "summary":
+            # Получаем резюме
+            data = await ai_service.export_chat_data(messages, "summary", return_raw=True)
+            file_extension = ".txt"
+            filename = f"chat_summary_{chat_id}_{timestamp}.txt"
+            mime_type = "text/plain"
+        else:  # text
+            # Получаем текстовый экспорт
+            data = await ai_service.export_chat_data(messages, "text", return_raw=True)
+            file_extension = ".txt"
+            filename = f"chat_messages_{chat_id}_{timestamp}.txt"
+            mime_type = "text/plain"
+        
+        # Сохраняем во временный файл
+        with tempfile.NamedTemporaryFile(mode="w", suffix=file_extension, 
+                                        encoding="utf-8", delete=False) as temp_file:
+            temp_file.write(data)
+            temp_file_path = temp_file.name
+        
+        try:
+            # Превью для пользователя
+            preview = await ai_service.export_chat_data(messages, format_type, return_raw=False)
             
-            await update.message.reply_document(
-                document=open(temp_file_path, "rb"),
-                filename=f"chat_export_{chat_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
-                caption=f"<b>📁 Экспорт {len(messages)} сообщений в формате JSON</b>",
-                parse_mode=ParseMode.HTML
-            )
-            
-            # Удаление временного файла
-            os.remove(temp_file_path)
-            
-            await processing_message.delete()
-        elif len(export_data) > 4000:
-            # Если текст слишком длинный, разбиваем на части
-            chunks = [export_data[i:i+4000] for i in range(0, len(export_data), 4000)]
-            await processing_message.edit_text(
-                f"📤 <b>Экспорт {len(messages)} сообщений</b>\n\n<i>Сообщение слишком длинное, отправляю частями...</i>",
-                parse_mode=ParseMode.HTML
-            )
-            
-            for i, chunk in enumerate(chunks, 1):
-                await update.message.reply_text(
-                    f"<b>Часть {i}/{len(chunks)}:</b>\n\n{chunk}",
+            # Отправляем файл с превью
+            with open(temp_file_path, "rb") as file:
+                if format_type == "json":
+                    caption = (
+                        f"📁 <b>Экспорт JSON</b>\n\n"
+                        f"• Сообщений: <code>{len(messages)}</code>\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"<i>Файл содержит полные данные с метаданными очистки.</i>"
+                    )
+                elif format_type == "summary":
+                    caption = (
+                        f"📋 <b>Резюме чата</b>\n\n"
+                        f"• Сообщений проанализировано: <code>{len(messages)}</code>\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"<i>Файл содержит краткое резюме обсуждения.</i>"
+                    )
+                else:  # text
+                    caption = (
+                        f"📝 <b>Текстовый экспорт</b>\n\n"
+                        f"• Сообщений: <code>{len(messages)}</code>\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"<i>Файл содержит полный текст сообщений.</i>"
+                    )
+                
+                # Отправляем файл
+                await update.message.reply_document(
+                    document=file,
+                    filename=filename,
+                    caption=caption,
                     parse_mode=ParseMode.HTML
                 )
             
+            # Удаляем сообщение о обработке
             await processing_message.delete()
-        else:
-            # Отправка текстом с HTML форматированием
-            format_names = {
-                "text": "текстовом формате",
-                "json": "формате JSON",
-                "summary": "виде краткого резюме"
-            }
             
-            format_name = format_names.get(format_type, "текстовом формате")
+            # Логируем успешный экспорт
+            logger.info(f"Экспорт {format_type} выполнен для чата {chat_id}: {len(messages)} сообщений, {len(data)} байт")
             
-            await processing_message.edit_text(
-                f"📤 <b>Экспорт {len(messages)} сообщений в {format_name}:</b>\n\n{export_data}",
-                parse_mode=ParseMode.HTML
-            )
+        finally:
+            # Удаляем временный файл
+            try:
+                os.remove(temp_file_path)
+            except Exception as e:
+                logger.warning(f"Не удалось удалить временный файл {temp_file_path}: {e}")
     
     except Exception as e:
-        logger.error(f"Ошибка при выполнении команды /export: {e}")
+        logger.error(f"Ошибка при выполнении команды /export: {e}", exc_info=True)
+        
+        try:
+            error_msg = escape_html_simple(f"Произошла ошибка при экспорте: {str(e)[:200]}")
+            await processing_message.edit_text(
+                f"<b>❌ Ошибка экспорта</b>\n\n{error_msg}",
+                parse_mode=ParseMode.HTML
+            )
+        except:
+            await update.message.reply_text(
+                f"<b>❌ Ошибка при экспорте</b>\n\n<i>Попробуйте позже.</i>",
+                parse_mode=ParseMode.HTML
+            )
         
         # Уведомление администратора о проблеме
         error_message = f"Ошибка при выполнении команды /export:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
         await NotificationManager.notify_admin(error_message, level="ERROR")
-
 @command_handler
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /stats для отображения статистики"""
@@ -769,7 +825,7 @@ async def main_async():
         traceback.print_exc()
         logger.critical(f"Ошибка при запуске бота: {e}")
 
-        
+
 def main():
     """Минимальная версия запуска"""
     try:

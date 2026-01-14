@@ -429,19 +429,68 @@ class AIService:
             self.logger.error(f"Ошибка при анализе тем: {e}")
             return "Произошла ошибка при анализе тем обсуждения. Пожалуйста, попробуйте позже."
     
-    async def export_chat_data(self, messages, format_type="text"):
-        """Экспорт данных чата в различных форматах (как в ml.py)"""
+    async def export_chat_data(self, messages, format_type="text", return_raw=False):
+        """Экспорт данных чата в различных форматах (как в ml.py)
+        
+        Args:
+            messages: Список сообщений
+            format_type: Формат экспорта (text, json, summary)
+            return_raw: Если True, возвращает данные без обработки HTML
+            
+        Returns:
+            В зависимости от формата:
+            - text: строку для текстового файла
+            - json: строку JSON
+            - summary: HTML строку с резюме
+        """
         try:
             if not messages:
                 return "Нет сообщений для экспорта."
             
-            if format_type == "text":
+            if format_type == "json":
+                # Экспорт в JSON с метаданными очистки
+                cleaned_messages = []
+                for msg in messages:
+                    cleaned_msg = msg.copy()
+                    if 'text' in cleaned_msg:
+                        cleaned_result = await self.clean_text(cleaned_msg['text'])
+                        cleaned_msg['text'] = cleaned_result["cleaned_text"]
+                        cleaned_msg['cleaning_info'] = {
+                            'mapping': cleaned_result['mapping'],
+                            'ner_groups': cleaned_result.get('ner_groups', []),
+                            'original_text': cleaned_result['original_text']
+                        }
+                    cleaned_messages.append(cleaned_msg)
+                
+                json_output = json.dumps(cleaned_messages, ensure_ascii=False, indent=2, default=str)
+                
+                if return_raw:
+                    return json_output
+                else:
+                    # Создаем красивое форматирование для просмотра в Telegram
+                    preview = f"📊 Экспорт в JSON\n"
+                    preview += f"Сообщений: {len(cleaned_messages)}\n"
+                    preview += f"Размер: {len(json_output) / 1024:.1f} KB\n"
+                    preview += f"\nПример первого сообщения:\n"
+                    if cleaned_messages:
+                        first_msg = cleaned_messages[0]
+                        preview += json.dumps({k: v for k, v in first_msg.items() if k != 'cleaning_info'}, 
+                                            ensure_ascii=False, indent=2, default=str)[:500] + "..."
+                    return preview
+            
+            elif format_type == "text":
                 # Экспорт в текстовом формате с восстановлением
                 formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
                 
                 # Восстанавливаем при экспорте
-                restored_messages = []
-                for msg, cleaned_msg in zip(messages, formatted_messages):
+                text_output = []
+                text_output.append(f"ЭКСПОРТ ЧАТА")
+                text_output.append(f"Дата: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+                text_output.append(f"Количество сообщений: {len(messages)}")
+                text_output.append(f"=" * 50)
+                text_output.append("")
+                
+                for i, (msg, cleaned_msg) in enumerate(zip(messages, formatted_messages), 1):
                     sender = msg.get('from', {}).get('first_name', 'Пользователь')
                     date = msg.get('date', '')
                     
@@ -455,39 +504,39 @@ class AIService:
                     
                     # Восстанавливаем сообщение
                     restored_msg = self.data_cleaner.restore_text(cleaned_msg, all_mapping, all_ner_groups)
-                    # Экранируем HTML, но оставляем наши теги
-                    safe_msg = self._escape_html(restored_msg)
-                    restored_messages.append(f"[{date_str}] <b>{self._escape_html(sender)}</b>: {safe_msg}")
+                    
+                    text_output.append(f"[{i:03d}] {date_str}")
+                    text_output.append(f"От: {sender}")
+                    text_output.append(f"Текст: {restored_msg}")
+                    text_output.append("-" * 40)
                 
-                return "\n".join(restored_messages)
-            
-            elif format_type == "json":
-                # Экспорт в JSON с метаданными очистки
-                cleaned_messages = []
-                for msg in messages:
-                    cleaned_msg = msg.copy()
-                    if 'text' in cleaned_msg:
-                        cleaned_result = await self.data_cleaner.clean_text(cleaned_msg['text'])
-                        cleaned_msg['text'] = cleaned_result["cleaned_text"]
-                        cleaned_msg['cleaning_info'] = {
-                            'mapping': cleaned_result['mapping'],
-                            'ner_groups': cleaned_result.get('ner_groups', []),
-                            'original_text': cleaned_result['original_text']
-                        }
-                    cleaned_messages.append(cleaned_msg)
+                text_output.append("")
+                text_output.append("КОНЕЦ ЭКСПОРТА")
                 
-                return json.dumps(cleaned_messages, ensure_ascii=False, indent=2, default=str)
-            
+                full_text = "\n".join(text_output)
+                
+                if return_raw:
+                    return full_text
+                else:
+                    # Превью для Telegram
+                    preview = f"📝 Экспорт в текстовом формате\n"
+                    preview += f"Сообщений: {len(messages)}\n"
+                    preview += f"Размер: {len(full_text) / 1024:.1f} KB\n"
+                    preview += f"\nПример:\n"
+                    lines = full_text.split('\n')
+                    preview += "\n".join(lines[:10]) + "\n..."
+                    return preview
+                
             elif format_type == "summary":
                 # Создаем краткое резюме с HTML форматированием
                 system_prompt = """Создай краткое резюме на русском языке.
 
-Используй ТОЛЬКО эти HTML теги без вложенности:
-- <b> для выделения
-- <i> для курсива
-- • для списков
+    Используй ТОЛЬКО эти HTML теги без вложенности:
+    - <b> для выделения
+    - <i> для курсива
+    - • для списков
 
-НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
+    НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
                 
                 formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
                 
@@ -506,9 +555,16 @@ class AIService:
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
                     restored_summary = self.data_cleaner.restore_text(cleaned_summary, all_mapping, all_ner_groups)
-                    return restored_summary
-                
-                return cleaned_summary
+                    
+                    if return_raw:
+                        return restored_summary
+                    else:
+                        return restored_summary
+                else:
+                    if return_raw:
+                        return cleaned_summary
+                    else:
+                        return cleaned_summary
             
             else:
                 return "Неподдерживаемый формат экспорта."

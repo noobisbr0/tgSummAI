@@ -1,28 +1,27 @@
-# build.py
 import os
 import sys
 import subprocess
 import shutil
 
 def build_module():
-    """Build the C++ module"""
+    """Компилируем C++ модуль"""
     print("🔨 Building hyperscan module...")
     
     current_dir = os.path.dirname(os.path.abspath(__file__))
     
-    # Check for required files
+    # Проверяем необходимые файлы
     if not os.path.exists(os.path.join(current_dir, "hyperscan_module.cpp")):
         print("❌ hyperscan_module.cpp not found")
         return False
     
-    # Create build directory
+    # Создаем директорию для сборки
     build_dir = os.path.join(current_dir, "build")
     if os.path.exists(build_dir):
         shutil.rmtree(build_dir)
     os.makedirs(build_dir)
     
     try:
-        # Run setup.py to build the module
+        # Запускаем setup.py для сборки модуля
         result = subprocess.run(
             [sys.executable, "setup.py", "build_ext", "--inplace"],
             cwd=current_dir,
@@ -33,7 +32,7 @@ def build_module():
         if result.returncode == 0:
             print("✅ Module built successfully!")
             
-            # Find the compiled module
+            # Ищем скомпилированный модуль
             for file in os.listdir(current_dir):
                 if file.startswith("hyperscan_module") and file.endswith(".so"):
                     print(f"✅ Found compiled module: {file}")
@@ -51,7 +50,7 @@ def build_module():
     return False
 
 def main():
-    """Main build function"""
+    """Основная функция сборки"""
     if build_module():
         print("\n✅ Build completed successfully!")
         print("\nYou can now import the module with:")

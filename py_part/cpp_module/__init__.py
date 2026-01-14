@@ -1,28 +1,25 @@
-# cpp_module/__init__.py
 import os
 import sys
 import subprocess
 import importlib.util
 
-# Try to import the compiled module
+# Пробуем импортировать скомпилированный модуль
 try:
-    # First try to import directly (if already compiled)
+    # Сначала попробуем импортировать напрямую (если он уже скомпилирован)
     from . import hyperscan_module
     HYPERSCAN_AVAILABLE = True
     print("✅ Hyperscan module imported successfully")
 except ImportError:
     HYPERSCAN_AVAILABLE = False
-    # Module not compiled yet, we'll try to build it
+    # Придется компилировать
     
 def build_module():
-    """Build the C++ module if needed"""
+    """Компилируем модуль по необходимости"""
     try:
         print("🔨 Building hyperscan module...")
         
-        # Get the directory of this file
         module_dir = os.path.dirname(os.path.abspath(__file__))
         
-        # Run the build script
         build_script = os.path.join(module_dir, "build.py")
         if os.path.exists(build_script):
             result = subprocess.run(
@@ -34,7 +31,7 @@ def build_module():
             if result.returncode == 0:
                 print("✅ Module built successfully")
                 
-                # Try to import again
+                # Пытаемся импортировать заново
                 spec = importlib.util.spec_from_file_location(
                     "hyperscan_module", 
                     os.path.join(module_dir, "hyperscan_module.py")
@@ -53,10 +50,10 @@ def build_module():
     
     return None
 
-# Export the module if available
+# Экспортируем модуль по возможности
 if not HYPERSCAN_AVAILABLE:
     hyperscan_module = build_module()
     HYPERSCAN_AVAILABLE = hyperscan_module is not None
 
-# Export public API
+# Экспорт API
 __all__ = ['hyperscan_module', 'HYPERSCAN_AVAILABLE']

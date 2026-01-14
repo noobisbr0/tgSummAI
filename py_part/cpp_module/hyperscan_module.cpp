@@ -146,7 +146,7 @@ std::vector<std::string> hyperscan_process(
     for (size_t i = 0; i < words.size(); ++i) {
         const auto& word = words[i];
         if (word.empty()) {
-            result.push_back(original_words[i]);// если слово пустое после очистки
+            result.push_back(original_words[i]); // если слово пустое после очистки
             continue;
         }
 

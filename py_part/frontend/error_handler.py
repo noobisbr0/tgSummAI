@@ -15,9 +15,6 @@ class ErrorHandler:
         # Логирование ошибки
         logging.error(f"Произошла ошибка: {error}\n{tb_string}")
         
-        # Подготовка информации о контексте ошибки
-        update_str = update.to_dict() if update else "Нет данных"
-        
         # Формирование сообщения об ошибке
         error_message = f"Произошла ошибка при обработке запроса:\n{error}"
         

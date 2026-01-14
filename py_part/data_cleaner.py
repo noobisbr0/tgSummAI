@@ -1,4 +1,3 @@
-# data_cleaner.py - Update the import section
 import asyncio
 import logging
 import re
@@ -30,7 +29,7 @@ except ImportError as e:
     logging.warning(f"Hyperscan module not available: {e}. Try running: python cpp_module/build.py")
 
 class DataCleaner:
-    """Класс для очистки данных перед суммаризацией (как в ml.py)"""
+    """Класс для очистки данных перед суммаризацией"""
     
     def __init__(self, chunk_size: int = 400, overlap: int = 20):
         self.logger = logging.getLogger(__name__)
@@ -73,7 +72,6 @@ class DataCleaner:
         """
         if SEMCHUNK_AVAILABLE:
             try:
-                # Используем semchunk для разделения
                 chunks = semchunk.chunk(text, self.chunk_size, self.overlap)
                 self.logger.debug(f"Текст разделен на {len(chunks)} чанков с помощью semchunk")
                 return chunks
@@ -230,7 +228,7 @@ class DataCleaner:
             ner_groups = set()
             self.logger.info("NER обработка пропущена (transformers не установлен)")
         
-        # Шаг 2: Очистка с помощью Hyperscan (если доступно)
+        # Шаг 2: Очистка с помощью Hyperscan
         final_text, hyperscan_mapping = self.clean_text_with_hyperscan(ner_text)
         
         # Объединяем маппинги
@@ -267,11 +265,10 @@ class DataCleaner:
         """
         restored_text = cleaned_text
         
-        # Создаем все возможные замены
         replacements = {}
         
         for hash_key, original_word in mapping.items():
-            # Для NER сущностей: group_hash
+            # Для NER сущностей: {group}_{hash}
             for group in ner_groups:
                 pattern = f"{group}_{hash_key}"
                 replacements[pattern] = original_word

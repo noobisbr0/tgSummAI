@@ -1,4 +1,3 @@
-# bot.py - полная версия с исправлениями
 import os
 import logging
 import asyncio
@@ -47,7 +46,7 @@ from error_handler import ErrorHandler
 from notifications import NotificationManager
 from state_manager import StateManager
 from message_storage import MessageStorage
-from user_data_manager import UserDataManager  # Новый импорт
+from user_data_manager import UserDataManager  
 
 # Настройка логирования
 logging.basicConfig(
@@ -57,16 +56,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Инициализация менеджера состояний
 state_manager = StateManager()
 
-# Инициализация хранилища сообщений
 message_storage = MessageStorage()
 
-# Инициализация менеджера данных пользователей
 user_data_manager = UserDataManager()
 
-# Декоратор для обработки ошибок в командах
 def command_handler(func):
     """Декоратор для обработки ошибок в командах"""
     async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -79,19 +74,16 @@ def command_handler(func):
             
             logger.error(f"Ошибка при выполнении команды /{command_name}: {e}")
             
-            # Отправка сообщения об ошибке пользователю
             await update.message.reply_text(
                 "Произошла ошибка при выполнении команды. Пожалуйста, попробуйте позже.",
                 parse_mode=ParseMode.HTML
             )
             
-            # Уведомление администратора
             error_message = f"Ошибка при выполнении команды /{command_name}:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
             await NotificationManager.notify_admin(error_message, level="ERROR")
             
     return wrapper
 
-# Декоратор для отправки результатов в личные сообщения
 def send_to_private_chat(func):
     """Декоратор для отправки результатов команд в личные сообщения пользователя"""
     async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -152,7 +144,7 @@ def send_to_private_chat(func):
                     except Exception as e:
                         logger.error(f"Ошибка при отправке в ЛС пользователю {user.id}: {e}")
                         await update.message.reply_text(
-                            f"ℹ️ <b>Попробовал отправить результат вам в личные сообщения</b>\n\n"
+                            f"🤔 <b>Попробовал отправить результат вам в личные сообщения</b>\n\n"
                             f"<i>Убедитесь, что вы начали диалог со мной (@{context.bot.username}) и не заблокировали меня.</i>",
                             parse_mode=ParseMode.HTML
                         )

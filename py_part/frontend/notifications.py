@@ -128,7 +128,7 @@ class NotificationManager:
             await bot.send_message(
                 chat_id=ADMIN_CHAT_ID,
                 text=formatted_message,
-                parse_mode=None  # Отключаем разметку Markdown
+                parse_mode=None  
             )
         
             return True

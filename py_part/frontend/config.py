@@ -1,10 +1,9 @@
-# py_part/frontend/config.py
 import os
 import re
 from pathlib import Path
 
 def load_config():
-    """Загрузка конфигурации из sumBot.conf (простой формат ключ=значение)"""
+    """Загрузка конфигурации из sumBot.conf"""
     # Ищем файл конфигурации
     config_paths = [
         Path("sumBot.conf"),  # В корне проекта

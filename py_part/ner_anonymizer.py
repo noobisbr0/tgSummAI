@@ -1,4 +1,3 @@
-# ner_anonymizer.py
 import asyncio
 import hashlib
 import time
@@ -16,7 +15,7 @@ except ImportError:
 
 
 class AsyncNERAnonymizer:
-    """Асинхронный NER-анонимизатор текста (как в ml.py)"""
+    """Асинхронный NER-анонимизатор текста"""
     
     def __init__(
         self,
@@ -85,7 +84,7 @@ class AsyncNERAnonymizer:
     @staticmethod
     def _generate_hash(word: str) -> str:
         """
-        Генерация 7-значного хеша для слова (как в ml.py)
+        Генерация 7-значного хеша для слова 
         """
         hash_input = word.strip()
         hash_object = hashlib.blake2b(hash_input.encode())
@@ -94,7 +93,7 @@ class AsyncNERAnonymizer:
     
     async def anonymize_text(self, text: str) -> Tuple[str, Dict[str, str], Set[str]]:
         """
-        Анонимизация текста (как в ml.py)
+        Анонимизация текста 
         
         Returns:
             tuple: (анонимизированный_текст, словарь_маппинга, группы_сущностей)
@@ -155,7 +154,7 @@ class AsyncNERAnonymizer:
     @staticmethod
     def restore_text_comprehensive(anonymized_text: str, data_dict: Dict[str, str], data_groups: Set[str]) -> str:
         """
-        Комплексное восстановление сущностей (как в ml.py)
+        Комплексное восстановление сущностей 
         
         Args:
             anonymized_text: Текст с заменами
@@ -179,7 +178,7 @@ class AsyncNERAnonymizer:
     @staticmethod
     def test_restoration(original_text: str, restored_text: str, data_dict: Dict[str, str]) -> Dict[str, Any]:
         """
-        Тестирование восстановления (как в ml.py)
+        Тестирование восстановления 
         
         Returns:
             Словарь с результатами тестирования

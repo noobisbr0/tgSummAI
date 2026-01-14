@@ -1,4 +1,3 @@
-# ai_service.py
 import logging
 import time
 import aiohttp
@@ -7,7 +6,6 @@ import re
 from datetime import datetime
 from config import OPENROUTER_API_KEY, OPENROUTER_DEFAULT_MODEL
 
-# Импортируем наш DataCleaner
 import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
@@ -77,7 +75,7 @@ class AIService:
     
     async def process_messages_with_cleaning(self, messages):
         """
-        Обработка сообщений с очисткой данных (как в ml.py)
+        Обработка сообщений с очисткой данных
         
         Args:
             messages: Список сообщений
@@ -104,7 +102,7 @@ class AIService:
                 
                 all_ner_groups.update(cleaned_result["ner_groups"])
                 
-                # Форматирование для HTML
+                # Форматирование под HTML
                 formatted_messages.append(f"<b>{sender}</b>: {self._escape_html(cleaned_text)}")
                 
                 self.logger.debug(f"Сообщение обработано: {len(cleaned_result['mapping'])} сущностей")
@@ -129,11 +127,8 @@ class AIService:
             return text
         
         # Только заменяем символы, которые могут сломать HTML
-        # НЕ заменяем < и > если они часть HTML тегов, которые мы разрешаем
         html_escape_table = {
             "&": "&amp;",
-            # "<": "&lt;",  # НЕ заменяем < для наших тегов
-            # ">": "&gt;",  # НЕ заменяем > для наших тегов
             '"': "&quot;",
             "'": "&#39;"
         }
@@ -154,7 +149,7 @@ class AIService:
         for original, marker in temp_markers.items():
             text = text.replace(original, marker)
         
-        # Теперь экранируем оставшиеся HTML символы
+        # экранируем оставшиеся HTML символы
         result = []
         for char in text:
             if char == '&':
@@ -267,7 +262,7 @@ class AIService:
         return self._escape_html(cleaned_text)
     
     async def summarize_text(self, messages):
-        """Суммаризация текстовых сообщений с очисткой данных (как в ml.py)"""
+        """Суммаризация текстовых сообщений с очисткой данных"""
         try:
             # Обрабатываем сообщения с очисткой
             formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
@@ -350,7 +345,7 @@ class AIService:
             return "Произошла ошибка при создании резюме. Пожалуйста, попробуйте позже."
     
     async def analyze_topics(self, messages):
-        """Анализ основных тем обсуждения с очисткой данных (как в ml.py)"""
+        """Анализ основных тем обсуждения с очисткой данных"""
         try:
             # Обрабатываем сообщения с очисткой
             formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
@@ -408,7 +403,7 @@ class AIService:
             # Очищаем HTML ответ
             cleaned_analysis = self._clean_html_response(topics_analysis)
             
-            # Восстанавливаем оригинальные сущности (как в ml.py)
+            # Восстанавливаем оригинальные сущности
             if all_mapping:
                 restored_analysis = self.data_cleaner.restore_text(cleaned_analysis, all_mapping, all_ner_groups)
                 

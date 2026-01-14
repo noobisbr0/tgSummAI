@@ -96,7 +96,6 @@ class MessageStorage:
         # Загружаем существующие сообщения
         messages = self.load_messages(chat_id)
         
-        # Добавляем новое сообщение
         messages.append(message)
         
         # Ограничиваем размер истории (сохраняем последние 1000 сообщений)

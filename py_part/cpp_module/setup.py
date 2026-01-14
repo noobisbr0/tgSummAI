@@ -1,15 +1,13 @@
-# setup.py
 from setuptools import setup, Extension
 import pybind11
 import os
 import sys
 import subprocess
 
-# Check if hyperscan is installed
+# Проверяем, установлен ли hyperscan
 def check_hyperscan():
-    """Check if hyperscan is available on the system"""
     try:
-        # Try to compile a simple test program
+        # Пытаемся скомпилировать простую программу для проверки
         test_code = """
         #include <hs/hs.h>
         int main() { return 0; }
@@ -23,7 +21,7 @@ def check_hyperscan():
             capture_output=True
         )
         
-        # Clean up
+        # Очищаем
         for f in ['test_hs.c', 'test_hs']:
             if os.path.exists(f):
                 os.remove(f)
@@ -32,9 +30,8 @@ def check_hyperscan():
     except:
         return False
 
-# Try to find hyperscan headers and libraries
+# Пытаемся найти заголовочные файлы и библиотеки hyperscan
 def find_hyperscan():
-    """Find hyperscan installation"""
     possible_paths = [
         '/usr/include',
         '/usr/local/include',
@@ -50,7 +47,6 @@ def find_hyperscan():
     
     return None
 
-# Check for hyperscan
 if not check_hyperscan():
     print("⚠️  Hyperscan not found. Please install hyperscan first:")
     print("  Ubuntu/Debian: sudo apt-get install libhyperscan-dev")
@@ -58,7 +54,6 @@ if not check_hyperscan():
     print("  Or build from source: https://github.com/intel/hyperscan")
     sys.exit(1)
 
-# Find hyperscan headers
 hs_include = find_hyperscan()
 if not hs_include:
     print("❌ Could not find hyperscan headers")

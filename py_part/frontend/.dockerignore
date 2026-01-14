@@ -1,0 +1,59 @@
+# Виртуальное окружение
+venv/
+env/
+ENV/
+
+# Кэш Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Файлы окружения (копируем только через env_file)
+.env
+.env.*
+
+# Системные файлы
+.DS_Store
+Thumbs.db
+
+# Файлы редакторов
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Логи и данные (томы монтируются)
+logs/*.log
+data/*
+chats_data/*
+
+# Git
+.git/
+.gitignore
+
+# Docker файлы
+docker-compose.override.yml
+Dockerfile.prod
+docker-compose.prod.yml
+
+# Временные файлы
+tmp/
+temp/
+*.tmp
+
+# Тесты
+tests/
+test_*.py
+
+# Документация
+docs/
+*.md
+README.md
+
+# Скомпилированные файлы C++
+*.o
+*.so
+cpp_module/build/

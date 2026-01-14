@@ -579,12 +579,12 @@ class AIService:
                 # Создаем краткое резюме с HTML форматированием
                 system_prompt = """Создай краткое резюме на русском языке.
 
-    Используй ТОЛЬКО эти HTML теги без вложенности:
-    - <b> для выделения
-    - <i> для курсива
-    - • для списков
+            Используй ТОЛЬКО эти HTML теги без вложенности:
+            - <b> для выделения
+            - <i> для курсива
+            - • для списков
 
-    НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
+            НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
                 
                 formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
                 
@@ -603,17 +603,31 @@ class AIService:
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
                     restored_summary = self.data_cleaner.restore_text(cleaned_summary, all_mapping, all_ner_groups)
-                    
-                    if return_raw:
-                        return restored_summary
-                    else:
-                        return restored_summary
                 else:
-                    if return_raw:
-                        return cleaned_summary
-                    else:
-                        return cleaned_summary
-            
+                    restored_summary = cleaned_summary
+                
+                # Удаляем все HTML-теги из финального текста
+                import re
+                text_without_tags = re.sub(r'<[^>]+>', '', restored_summary)
+                
+                # Также заменяем HTML-сущности
+                text_without_tags = text_without_tags.replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')
+                text_without_tags = text_without_tags.replace('&quot;', '"').replace('&#39;', "'")
+                
+                # Убираем лишние пробелы
+                text_without_tags = re.sub(r'\s+', ' ', text_without_tags).strip()
+                
+                if return_raw:
+                    return text_without_tags
+                else:
+                    # Для preview также показываем текст без HTML
+                    preview = f"📋 Резюме чата\n\n"
+                    preview += f"• Сообщений проанализировано: {len(messages)}\n"
+                    preview += f"• Размер: {len(text_without_tags) / 1024:.1f} KB\n"
+                    preview += f"• Чат ID: <code>{messages[0].get('from', {}).get('id') if messages else 'N/A'}</code>\n\n"
+                    preview += f"<b>Превью резюме:</b>\n{text_without_tags[:150]}..."
+                    
+                    return preview
             else:
                 return "Неподдерживаемый формат экспорта."
         

@@ -736,50 +736,8 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             'notify_group': True
         }
 
-@command_handler
-async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /stats (остается в текущем чате)"""
-    user = update.effective_user
-    chat_id = update.effective_chat.id
-    
-    try:
-        # Получаем статистику хранилища
-        storage_stats = message_storage.get_statistics()
-        
-        # Получаем статистику для текущего чата
-        chat_messages = message_storage.load_messages(chat_id)
-        chat_message_count = len(chat_messages)
-        
-        # Получаем статистику пользователей
-        user_stats = user_data_manager.get_statistics()
-        
-        # Формируем HTML сообщение
-        stats_message = (
-            f"<b>📊 Статистика системы</b>\n\n"
-            f"<b>Хранилище сообщений:</b>\n"
-            f"• Всего чатов: <code>{storage_stats['total_chats']}</code>\n"
-            f"• Всего сообщений: <code>{storage_stats['total_messages']}</code>\n"
-            f"• Текущий чат: <code>{chat_message_count}</code> сообщений\n\n"
-            f"<b>Пользователи:</b>\n"
-            f"• Зарегистрировано: <code>{user_stats['total_users']}</code>\n"
-            f"• Вы: <code>{'✅' if user_data_manager.user_exists(user.id) else '❌'}</code>\n\n"
-            f"<b>Система:</b>\n"
-            f"• Чат ID: <code>{chat_id}</code>\n"
-            f"• Ваш ID: <code>{user.id}</code>\n\n"
-            f"<i>Используйте <code>/my_info</code> для подробной информации о вашем аккаунте.</i>"
-        )
-        
-        await update.message.reply_text(
-            stats_message,
-            parse_mode=ParseMode.HTML
-        )
-        
-    except Exception as e:
-        logger.error(f"Ошибка при выполнении команды /stats: {e}")
-        await update.message.reply_text(
-            "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при получении статистики.</i>",
-            parse_mode=ParseMode.HTML
-        )
+
+
 
 @command_handler
 async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -827,48 +785,6 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         html_message,
         parse_mode=ParseMode.HTML
     )
-
-@command_handler
-async def clear_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /clear_history для очистки истории чата"""
-    user = update.effective_user
-    chat_id = update.effective_chat.id
-    
-    try:
-        # Подтверждение очистки
-        if context.args and context.args[0].lower() == 'confirm':
-            # Очищаем историю
-            success = message_storage.clear_chat_history(chat_id)
-            
-            if success:
-                await update.message.reply_text(
-                    f"✅ <b>История чата очищена</b>\n\n"
-                    f"Все сообщения для чата ID: <code>{chat_id}</code> были удалены из хранилища.",
-                    parse_mode=ParseMode.HTML
-                )
-            else:
-                await update.message.reply_text(
-                    "❌ <b>Не удалось очистить историю чата</b>",
-                    parse_mode=ParseMode.HTML
-                )
-        else:
-            # Запрос подтверждения
-            await update.message.reply_text(
-                f"⚠️ <b>ВНИМАНИЕ: Очистка истории чата</b>\n\n"
-                f"Вы собираетесь удалить <b>все сохраненные сообщения</b> для этого чата.\n\n"
-                f"<b>Это действие необратимо!</b>\n\n"
-                f"Для подтверждения используйте команду:\n"
-                f"<code>/clear_history confirm</code>\n\n"
-                f"Чат ID: <code>{chat_id}</code>",
-                parse_mode=ParseMode.HTML
-            )
-        
-    except Exception as e:
-        logger.error(f"Ошибка при выполнении команды /clear_history: {e}")
-        await update.message.reply_text(
-            "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при очистке истории.</i>",
-            parse_mode=ParseMode.HTML
-        )
 
 @command_handler
 async def test_notification(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1119,3 +1035,97 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+## UNUSED(UNSAFE) CODE BELOW
+
+
+"""
+@command_handler
+async def clear_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    chat_id = update.effective_chat.id
+    
+    try:
+        # Подтверждение очистки
+        if context.args and context.args[0].lower() == 'confirm':
+            # Очищаем историю
+            success = message_storage.clear_chat_history(chat_id)
+            
+            if success:
+                await update.message.reply_text(
+                    f"✅ <b>История чата очищена</b>\n\n"
+                    f"Все сообщения для чата ID: <code>{chat_id}</code> были удалены из хранилища.",
+                    parse_mode=ParseMode.HTML
+                )
+            else:
+                await update.message.reply_text(
+                    "❌ <b>Не удалось очистить историю чата</b>",
+                    parse_mode=ParseMode.HTML
+                )
+        else:
+            # Запрос подтверждения
+            await update.message.reply_text(
+                f"⚠️ <b>ВНИМАНИЕ: Очистка истории чата</b>\n\n"
+                f"Вы собираетесь удалить <b>все сохраненные сообщения</b> для этого чата.\n\n"
+                f"<b>Это действие необратимо!</b>\n\n"
+                f"Для подтверждения используйте команду:\n"
+                f"<code>/clear_history confirm</code>\n\n"
+                f"Чат ID: <code>{chat_id}</code>",
+                parse_mode=ParseMode.HTML
+            )
+        
+    except Exception as e:
+        logger.error(f"Ошибка при выполнении команды /clear_history: {e}")
+        await update.message.reply_text(
+            "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при очистке истории.</i>",
+            parse_mode=ParseMode.HTML
+        )
+"""
+
+"""
+@command_handler
+async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    chat_id = update.effective_chat.id
+    
+    try:
+        # Получаем статистику хранилища
+        storage_stats = message_storage.get_statistics()
+        
+        # Получаем статистику для текущего чата
+        chat_messages = message_storage.load_messages(chat_id)
+        chat_message_count = len(chat_messages)
+        
+        # Получаем статистику пользователей
+        user_stats = user_data_manager.get_statistics()
+        
+        # Формируем HTML сообщение
+        stats_message = (
+            f"<b>📊 Статистика системы</b>\n\n"
+            f"<b>Хранилище сообщений:</b>\n"
+            f"• Всего чатов: <code>{storage_stats['total_chats']}</code>\n"
+            f"• Всего сообщений: <code>{storage_stats['total_messages']}</code>\n"
+            f"• Текущий чат: <code>{chat_message_count}</code> сообщений\n\n"
+            f"<b>Пользователи:</b>\n"
+            f"• Зарегистрировано: <code>{user_stats['total_users']}</code>\n"
+            f"• Вы: <code>{'✅' if user_data_manager.user_exists(user.id) else '❌'}</code>\n\n"
+            f"<b>Система:</b>\n"
+            f"• Чат ID: <code>{chat_id}</code>\n"
+            f"• Ваш ID: <code>{user.id}</code>\n\n"
+            f"<i>Используйте <code>/my_info</code> для подробной информации о вашем аккаунте.</i>"
+        )
+        
+        await update.message.reply_text(
+            stats_message,
+            parse_mode=ParseMode.HTML
+        )
+        
+    except Exception as e:
+        logger.error(f"Ошибка при выполнении команды /stats: {e}")
+        await update.message.reply_text(
+            "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при получении статистики.</i>",
+            parse_mode=ParseMode.HTML
+        )
+"""
+
+

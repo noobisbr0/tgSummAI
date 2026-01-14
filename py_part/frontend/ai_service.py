@@ -3,6 +3,7 @@ import logging
 import time
 import aiohttp
 import json
+import re
 from datetime import datetime
 from config import OPENROUTER_API_KEY, OPENROUTER_DEFAULT_MODEL
 
@@ -103,8 +104,8 @@ class AIService:
                 
                 all_ner_groups.update(cleaned_result["ner_groups"])
                 
-                # Markdown форматирование
-                formatted_messages.append(f"**{sender}**: {cleaned_text}")
+                # Форматирование для HTML
+                formatted_messages.append(f"<b>{sender}</b>: {self._escape_html(cleaned_text)}")
                 
                 self.logger.debug(f"Сообщение обработано: {len(cleaned_result['mapping'])} сущностей")
         
@@ -113,6 +114,157 @@ class AIService:
         self.logger.info(f"Группы сущностей: {list(all_ner_groups)}")
         
         return formatted_messages, all_mapping, list(all_ner_groups)
+    
+    def _escape_html(self, text: str) -> str:
+        """
+        Экранирование HTML символов для Telegram HTML парсера
+        
+        Args:
+            text: Текст для экранирования
+            
+        Returns:
+            Экранированный текст
+        """
+        if not text:
+            return text
+        
+        # Только заменяем символы, которые могут сломать HTML
+        # НЕ заменяем < и > если они часть HTML тегов, которые мы разрешаем
+        html_escape_table = {
+            "&": "&amp;",
+            # "<": "&lt;",  # НЕ заменяем < для наших тегов
+            # ">": "&gt;",  # НЕ заменяем > для наших тегов
+            '"': "&quot;",
+            "'": "&#39;"
+        }
+        
+        # Сначала обрабатываем разрешенные HTML теги
+        allowed_tags = ['b', 'i', 'u', 's', 'code', 'pre']
+        
+        # Временные маркеры для разрешенных тегов
+        temp_markers = {}
+        for tag in allowed_tags:
+            open_tag = f"<{tag}>"
+            close_tag = f"</{tag}>"
+            if open_tag in text:
+                temp_markers[open_tag] = f"__TAG_{tag}_OPEN__"
+                temp_markers[close_tag] = f"__TAG_{tag}_CLOSE__"
+        
+        # Заменяем разрешенные теги временными маркерами
+        for original, marker in temp_markers.items():
+            text = text.replace(original, marker)
+        
+        # Теперь экранируем оставшиеся HTML символы
+        result = []
+        for char in text:
+            if char == '&':
+                result.append('&amp;')
+            elif char == '<':
+                result.append('&lt;')
+            elif char == '>':
+                result.append('&gt;')
+            elif char == '"':
+                result.append('&quot;')
+            elif char == "'":
+                result.append('&#39;')
+            else:
+                result.append(char)
+        
+        text = ''.join(result)
+        
+        # Восстанавливаем разрешенные теги
+        for marker, original in temp_markers.items():
+            text = text.replace(original, marker)
+        
+        # Убираем двойное экранирование
+        text = text.replace('&amp;amp;', '&amp;')
+        text = text.replace('&amp;lt;', '&lt;')
+        text = text.replace('&amp;gt;', '&gt;')
+        
+        return text
+    
+    def _clean_html_response(self, text: str) -> str:
+        """
+        Очистка HTML ответа от ИИ
+        
+        Args:
+            text: Текст с HTML от ИИ
+            
+        Returns:
+            Очищенный HTML текст
+        """
+        if not text:
+            return text
+        
+        # 1. Убираем экранированные теги
+        text = text.replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')
+        
+        # 2. Убираем вложенные теги (например, <b><b>текст</b></b> -> <b>текст</b>)
+        # Убираем все закрывающие теги, затем все открывающие, кроме первого
+        tags_to_check = ['b', 'i', 'u', 's']
+        
+        for tag in tags_to_check:
+            pattern_open = f'<{tag}>'
+            pattern_close = f'</{tag}>'
+            
+            # Считаем количество открывающих и закрывающих тегов
+            open_count = text.count(pattern_open)
+            close_count = text.count(pattern_close)
+            
+            # Если больше одного набора тегов, оставляем только один
+            if open_count > 1:
+                # Находим первое вхождение
+                first_open = text.find(pattern_open)
+                # Находим последнее закрывающее
+                last_close = text.rfind(pattern_close)
+                
+                if first_open != -1 and last_close != -1:
+                    # Оставляем только внешние теги
+                    content = text[first_open + len(pattern_open):last_close]
+                    # Убираем все внутренние теги этого типа
+                    content = content.replace(pattern_open, '').replace(pattern_close, '')
+                    text = text[:first_open] + f'<{tag}>{content}</{tag}>' + text[last_close + len(pattern_close):]
+        
+        # 3. Проверяем правильность закрытия тегов
+        stack = []
+        result = []
+        i = 0
+        
+        while i < len(text):
+            # Проверяем открывающий тег
+            if text.startswith('<b>', i):
+                if not stack or stack[-1] != 'b':  # Только если не вложенный
+                    result.append('<b>')
+                    stack.append('b')
+                i += 3
+            elif text.startswith('</b>', i):
+                if stack and stack[-1] == 'b':
+                    result.append('</b>')
+                    stack.pop()
+                i += 4
+            elif text.startswith('<i>', i):
+                if not stack or stack[-1] != 'i':  # Только если не вложенный
+                    result.append('<i>')
+                    stack.append('i')
+                i += 3
+            elif text.startswith('</i>', i):
+                if stack and stack[-1] == 'i':
+                    result.append('</i>')
+                    stack.pop()
+                i += 4
+            else:
+                result.append(text[i])
+                i += 1
+        
+        # Закрываем незакрытые теги
+        while stack:
+            tag = stack.pop()
+            result.append(f'</{tag}>')
+        
+        cleaned_text = ''.join(result)
+        
+        # 4. Экранируем оставшиеся символы (но не наши теги)
+        return self._escape_html(cleaned_text)
     
     async def summarize_text(self, messages):
         """Суммаризация текстовых сообщений с очисткой данных (как в ml.py)"""
@@ -123,22 +275,44 @@ class AIService:
             if not formatted_messages:
                 return "Нет текстовых сообщений для суммаризации."
             
-            system_prompt = """Ты - помощник, который создает краткие и информативные резюме обсуждений в Telegram на русском языке. 
-            Используй Markdown форматирование в ответах:
-            - **жирный текст** для выделения ключевых моментов
-            - *курсив* для дополнительных комментариев
-            - Используй маркированные списки с символами • или -
-            - Разделяй секции с помощью заголовков
-            - Используй переносы строк для разделения параграфов
-            
-            Формат ответа должен быть красивым и читаемым в Markdown."""
+            system_prompt = """Ты - помощник, который создает краткие и информативные резюме обсуждений в Telegram.
+
+ВАЖНО: В ответе используй ТОЛЬКО следующие HTML теги и НИКАКИЕ другие:
+- <b> для жирного текста (только на одном уровне, без вложенности)
+- <i> для курсива (только на одном уровне)
+- • для маркированных списков
+
+НЕ используй:
+- Вложенные теги (<b><b>текст</b></b> - НЕПРАВИЛЬНО)
+- Другие HTML теги
+- Markdown синтаксис (**жирный** или *курсив*)
+
+Правильный формат:
+<b>Заголовок</b>
+
+• <b>Пункт 1</b>: Описание
+• Пункт 2: Описание <i>с курсивом</i>
+
+Неправильный формат:
+&lt;b&gt;Заголовок&lt;/b&gt; (НЕ экранируй теги!)
+<b><b>Вложенный жирный</b></b> (НЕ вкладывай теги!)
+
+Структура ответа:
+1. <b>Основные темы обсуждения:</b>
+2. <b>Ключевые решения:</b>
+3. <b>Важные моменты:</b>
+4. <b>Выводы:</b> (здесь можно использовать <i>для выделения</i>)
+
+Говори на русском языке, будь краток и информативен."""
             
             user_prompt = """
-            Ниже приведены сообщения из чата Telegram. Пожалуйста, создай краткое резюме обсуждения на русском языке, 
-            выделив основные темы, решения и важные моменты. Используй **Markdown форматирование** для лучшей читаемости.
-            
-            **Сообщения:**
-            """ + "\n".join(formatted_messages)
+<b>Сообщения из чата:</b>
+
+""" + "\n\n".join(formatted_messages) + """
+
+<b>Задание:</b>
+Создай краткое резюме обсуждения на русском языке, используя ТОЛЬКО разрешенные HTML теги как указано выше.
+"""
             
             api_messages = [
                 {"role": "system", "content": system_prompt},
@@ -148,13 +322,16 @@ class AIService:
             # Получаем суммаризацию (на очищенных данных)
             summary = await self._make_openrouter_request(api_messages)
             
+            # Очищаем HTML ответ
+            cleaned_summary = self._clean_html_response(summary)
+            
             # Восстанавливаем оригинальные сущности в суммаризации (как в ml.py)
             if all_mapping:
-                restored_summary = self.data_cleaner.restore_text(summary, all_mapping, all_ner_groups)
+                restored_summary = self.data_cleaner.restore_text(cleaned_summary, all_mapping, all_ner_groups)
                 
                 # Проверяем восстановление
                 verification = self.data_cleaner.verify_restoration(
-                    summary,  # Оригинальная суммаризация (с заменами)
+                    cleaned_summary,  # Оригинальная суммаризация (с заменами)
                     restored_summary,  # Восстановленная суммаризация
                     all_mapping
                 )
@@ -166,7 +343,7 @@ class AIService:
                 
                 return restored_summary
             
-            return summary
+            return cleaned_summary
         
         except Exception as e:
             self.logger.error(f"Ошибка при суммаризации текста: {e}")
@@ -182,26 +359,43 @@ class AIService:
                 return "Нет текстовых сообщений для анализа тем."
             
             system_prompt = """Ты - аналитик, который выявляет основные темы и тренды в обсуждениях на русском языке.
-            Используй **Markdown форматирование** для структурирования ответа:
-            - **Жирный текст** для заголовков разделов
-            - *Курсив* для комментариев и наблюдений
-            - Маркированные списки для перечисления
-            - Используй эмодзи для визуального выделения
-            - Разделяй параграфы пустыми строками
-            """
+
+ВАЖНО: В ответе используй ТОЛЬКО следующие HTML теги:
+- <b> для заголовков и выделения
+- <i> для дополнительных комментариев
+- • для маркированных списков
+
+НЕ вкладывай теги друг в друга!
+НЕ экранируй теги как &lt;b&gt; - пиши просто <b>
+
+Структурируй ответ:
+
+<b>Основные темы обсуждения</b>
+• Тема 1: <b>ключевое слово</b> с описанием
+• Тема 2: описание
+
+<b>Ключевые вопросы</b>
+- Вопрос 1
+- Вопрос 2
+
+<b>Общее настроение</b>
+<i>Описание настроения обсуждения</i>
+
+<b>Активные участники</b>
+• Участник 1: <i>роль или вклад</i>
+• Участник 2: <i>роль или вклад</i>
+
+Используй русский язык."""
             
             user_prompt = """
-            Ниже приведены сообщения из чата Telegram. Пожалуйста, проанализируй эти сообщения и выдели:
-            
-            **Основные темы обсуждения (3-5 тем)**
-            **Ключевые вопросы или проблемы**
-            **Общее настроение обсуждения**
-            **Наиболее активные участники и их роли**
-            
-            Используй **Markdown форматирование** для лучшей читаемости. 
-            
-            **Сообщения:**
-            """ + "\n".join(formatted_messages)
+<b>Сообщения для анализа:</b>
+
+""" + "\n\n".join(formatted_messages) + """
+
+<b>Задание:</b>
+Проанализируй эти сообщения и выдели основные темы, вопросы, настроение и активных участников.
+Используй ТОЛЬКО разрешенные HTML теги без вложенности.
+"""
             
             api_messages = [
                 {"role": "system", "content": system_prompt},
@@ -211,13 +405,16 @@ class AIService:
             # Получаем анализ тем (на очищенных данных)
             topics_analysis = await self._make_openrouter_request(api_messages, max_tokens=600)
             
+            # Очищаем HTML ответ
+            cleaned_analysis = self._clean_html_response(topics_analysis)
+            
             # Восстанавливаем оригинальные сущности (как в ml.py)
             if all_mapping:
-                restored_analysis = self.data_cleaner.restore_text(topics_analysis, all_mapping, all_ner_groups)
+                restored_analysis = self.data_cleaner.restore_text(cleaned_analysis, all_mapping, all_ner_groups)
                 
                 # Проверяем восстановление
                 verification = self.data_cleaner.verify_restoration(
-                    topics_analysis,
+                    cleaned_analysis,
                     restored_analysis,
                     all_mapping
                 )
@@ -226,7 +423,7 @@ class AIService:
                 
                 return restored_analysis
             
-            return topics_analysis
+            return cleaned_analysis
         
         except Exception as e:
             self.logger.error(f"Ошибка при анализе тем: {e}")
@@ -258,7 +455,9 @@ class AIService:
                     
                     # Восстанавливаем сообщение
                     restored_msg = self.data_cleaner.restore_text(cleaned_msg, all_mapping, all_ner_groups)
-                    restored_messages.append(f"**[{date_str}] {sender}**: {restored_msg}")
+                    # Экранируем HTML, но оставляем наши теги
+                    safe_msg = self._escape_html(restored_msg)
+                    restored_messages.append(f"[{date_str}] <b>{self._escape_html(sender)}</b>: {safe_msg}")
                 
                 return "\n".join(restored_messages)
             
@@ -280,19 +479,19 @@ class AIService:
                 return json.dumps(cleaned_messages, ensure_ascii=False, indent=2, default=str)
             
             elif format_type == "summary":
-                # Создаем краткое резюме с Markdown форматированием
-                system_prompt = """Создай красивое резюме на русском языке с использованием **Markdown форматирования**.
-                Используй:
-                - **Жирный текст** для заголовков
-                - Маркированные списки
-                - *Курсив* для выделения
-                - Эмодзи для визуального оформления
-                - Разделяй параграфы пустыми строками
-                """
+                # Создаем краткое резюме с HTML форматированием
+                system_prompt = """Создай краткое резюме на русском языке.
+
+Используй ТОЛЬКО эти HTML теги без вложенности:
+- <b> для выделения
+- <i> для курсива
+- • для списков
+
+НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
                 
                 formatted_messages, all_mapping, all_ner_groups = await self.process_messages_with_cleaning(messages)
                 
-                user_prompt = f"Создай краткое маркированное резюме на русском языке для этих сообщений:\n\n" + "\n".join(formatted_messages)
+                user_prompt = f"Создай краткое резюме для этих сообщений:\n\n" + "\n\n".join(formatted_messages)
                 
                 api_messages = [
                     {"role": "system", "content": system_prompt},
@@ -301,12 +500,15 @@ class AIService:
                 
                 summary = await self._make_openrouter_request(api_messages, max_tokens=400)
                 
+                # Очищаем HTML ответ
+                cleaned_summary = self._clean_html_response(summary)
+                
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
-                    restored_summary = self.data_cleaner.restore_text(summary, all_mapping, all_ner_groups)
+                    restored_summary = self.data_cleaner.restore_text(cleaned_summary, all_mapping, all_ner_groups)
                     return restored_summary
                 
-                return summary
+                return cleaned_summary
             
             else:
                 return "Неподдерживаемый формат экспорта."

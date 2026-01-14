@@ -428,7 +428,8 @@ class AIService:
         except Exception as e:
             self.logger.error(f"Ошибка при анализе тем: {e}")
             return "Произошла ошибка при анализе тем обсуждения. Пожалуйста, попробуйте позже."
-    
+        
+
     async def export_chat_data(self, messages, format_type="text", return_raw=False):
         """Экспорт данных чата в различных форматах (как в ml.py)
         
@@ -453,7 +454,8 @@ class AIService:
                 for msg in messages:
                     cleaned_msg = msg.copy()
                     if 'text' in cleaned_msg:
-                        cleaned_result = await self.clean_text(cleaned_msg['text'])
+                        # Используем data_cleaner для очистки текста
+                        cleaned_result = await self.data_cleaner.clean_text(cleaned_msg['text'])
                         cleaned_msg['text'] = cleaned_result["cleaned_text"]
                         cleaned_msg['cleaning_info'] = {
                             'mapping': cleaned_result['mapping'],
@@ -462,7 +464,33 @@ class AIService:
                         }
                     cleaned_messages.append(cleaned_msg)
                 
-                json_output = json.dumps(cleaned_messages, ensure_ascii=False, indent=2, default=str)
+                # Создаем полный JSON объект с метаданными
+                export_data = {
+                    'export_info': {
+                        'export_date': datetime.now().isoformat(),
+                        'message_count': len(cleaned_messages),
+                        'format': 'json'
+                    },
+                    'messages': cleaned_messages,
+                    'cleaning_statistics': {
+                        'total_entities': sum(len(m.get('cleaning_info', {}).get('mapping', {})) 
+                                            for m in cleaned_messages if 'cleaning_info' in m),
+                        'total_groups': len(set(
+                            group for m in cleaned_messages 
+                            for group in m.get('cleaning_info', {}).get('ner_groups', [])
+                            if 'cleaning_info' in m
+                        ))
+                    }
+                }
+                
+                # Используем кастомный сериализатор для datetime
+                class DateTimeEncoder(json.JSONEncoder):
+                    def default(self, obj):
+                        if isinstance(obj, datetime):
+                            return obj.isoformat()
+                        return super().default(obj)
+                
+                json_output = json.dumps(export_data, ensure_ascii=False, indent=2, cls=DateTimeEncoder)
                 
                 if return_raw:
                     return json_output
@@ -471,11 +499,28 @@ class AIService:
                     preview = f"📊 Экспорт в JSON\n"
                     preview += f"Сообщений: {len(cleaned_messages)}\n"
                     preview += f"Размер: {len(json_output) / 1024:.1f} KB\n"
+                    
+                    # Добавляем информацию об очистке
+                    stats = export_data['cleaning_statistics']
+                    preview += f"Сущностей очищено: {stats['total_entities']}\n"
+                    preview += f"Групп сущностей: {stats['total_groups']}\n"
+                    
                     preview += f"\nПример первого сообщения:\n"
                     if cleaned_messages:
                         first_msg = cleaned_messages[0]
-                        preview += json.dumps({k: v for k, v in first_msg.items() if k != 'cleaning_info'}, 
-                                            ensure_ascii=False, indent=2, default=str)[:500] + "..."
+                        # Ограничиваем preview для Telegram
+                        preview_msg = {
+                            'from': first_msg.get('from', {}),
+                            'text': (first_msg.get('text', '')[:100] + '...' 
+                                    if len(first_msg.get('text', '')) > 100 
+                                    else first_msg.get('text', '')),
+                            'date': first_msg.get('date', ''),
+                            'cleaning_info': {
+                                'entities_count': len(first_msg.get('cleaning_info', {}).get('mapping', {})),
+                                'groups': first_msg.get('cleaning_info', {}).get('ner_groups', [])[:3]
+                            }
+                        }
+                        preview += json.dumps(preview_msg, ensure_ascii=False, indent=2)[:400] + "..."
                     return preview
             
             elif format_type == "text":
@@ -487,6 +532,8 @@ class AIService:
                 text_output.append(f"ЭКСПОРТ ЧАТА")
                 text_output.append(f"Дата: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
                 text_output.append(f"Количество сообщений: {len(messages)}")
+                text_output.append(f"Сущностей очищено: {len(all_mapping)}")
+                text_output.append(f"Групп сущностей: {len(all_ner_groups)}")
                 text_output.append(f"=" * 50)
                 text_output.append("")
                 
@@ -521,6 +568,7 @@ class AIService:
                     # Превью для Telegram
                     preview = f"📝 Экспорт в текстовом формате\n"
                     preview += f"Сообщений: {len(messages)}\n"
+                    preview += f"Сущностей очищено: {len(all_mapping)}\n"
                     preview += f"Размер: {len(full_text) / 1024:.1f} KB\n"
                     preview += f"\nПример:\n"
                     lines = full_text.split('\n')
@@ -570,5 +618,5 @@ class AIService:
                 return "Неподдерживаемый формат экспорта."
         
         except Exception as e:
-            logging.error(f"Ошибка при экспорте данных чата: {e}")
-            return "Произошла ошибка при экспорте данных. Пожалуйста, попробуйте позже."
+            logging.error(f"Ошибка при экспорте данных чата: {e}", exc_info=True)
+            return f"Произошла ошибка при экспорте данных: {str(e)[:200]}"

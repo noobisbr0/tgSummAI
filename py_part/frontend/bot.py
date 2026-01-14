@@ -1,3 +1,4 @@
+# bot.py - полная версия с исправлениями
 import os
 import logging
 import asyncio
@@ -45,7 +46,8 @@ from ai_service import AIService
 from error_handler import ErrorHandler
 from notifications import NotificationManager
 from state_manager import StateManager
-from message_storage import MessageStorage  # Новый импорт
+from message_storage import MessageStorage
+from user_data_manager import UserDataManager  # Новый импорт
 
 # Настройка логирования
 logging.basicConfig(
@@ -60,6 +62,9 @@ state_manager = StateManager()
 
 # Инициализация хранилища сообщений
 message_storage = MessageStorage()
+
+# Инициализация менеджера данных пользователей
+user_data_manager = UserDataManager()
 
 # Декоратор для обработки ошибок в командах
 def command_handler(func):
@@ -84,6 +89,94 @@ def command_handler(func):
             error_message = f"Ошибка при выполнении команды /{command_name}:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
             await NotificationManager.notify_admin(error_message, level="ERROR")
             
+    return wrapper
+
+# Декоратор для отправки результатов в личные сообщения
+def send_to_private_chat(func):
+    """Декоратор для отправки результатов команд в личные сообщения пользователя"""
+    async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        user = update.effective_user
+        chat = update.effective_chat
+        
+        try:
+            # Проверяем, есть ли у пользователя приватный чат с ботом
+            user_chat_id = user_data_manager.get_user_chat_id(user.id)
+            
+            if user_chat_id is None:
+                # Пользователь не инициализирован, просим отправить /start в ЛС
+                if chat.type == "private":
+                    # Это уже приватный чат, добавляем пользователя
+                    user_data_manager.add_user(user.id, chat.id)
+                    user_chat_id = chat.id
+                else:
+                    # Просим отправить /start в личные сообщения
+                    await update.message.reply_text(
+                        f"👋 <b>Привет, {user.first_name}!</b>\n\n"
+                        f"Чтобы использовать команды бота, сначала нужно добавить меня в личные сообщения.\n\n"
+                        f"<b>Что сделать:</b>\n"
+                        f"1. Перейдите в диалог со мной: @{context.bot.username}\n"
+                        f"2. Отправьте команду <code>/start</code>\n"
+                        f"3. После этого вы сможете использовать команды в этом чате\n\n"
+                        f"<i>Я буду отправлять результаты выполнения команд в наши личные сообщения.</i>",
+                        parse_mode=ParseMode.HTML
+                    )
+                    return
+            
+            # Сохраняем оригинальный chat_id для использования в команде
+            original_chat_id = chat.id
+            
+            try:
+                # Выполняем команду
+                result = await func(update, context)
+                
+                # Если команда вернула результат для отправки в ЛС
+                if isinstance(result, dict) and 'private_message' in result:
+                    try:
+                        # Отправляем результат в личные сообщения
+                        await context.bot.send_message(
+                            chat_id=user_chat_id,
+                            text=result['private_message'],
+                            parse_mode=ParseMode.HTML if result.get('html', False) else None
+                        )
+                        
+                        # Уведомляем в групповом чате, что результат отправлен в ЛС
+                        if chat.type != "private" and result.get('notify_group', True):
+                            await update.message.reply_text(
+                                f"✅ <b>Результат отправлен в личные сообщения</b>\n\n"
+                                f"<i>Проверьте диалог со мной: @{context.bot.username}</i>",
+                                parse_mode=ParseMode.HTML
+                            )
+                        
+                        logger.info(f"Результат команды отправлен в ЛС пользователю {user.id} (chat_id: {user_chat_id})")
+                        
+                    except Exception as e:
+                        logger.error(f"Ошибка при отправке в ЛС пользователю {user.id}: {e}")
+                        await update.message.reply_text(
+                            f"ℹ️ <b>Попробовал отправить результат вам в личные сообщения</b>\n\n"
+                            f"<i>Убедитесь, что вы начали диалог со мной (@{context.bot.username}) и не заблокировали меня.</i>",
+                            parse_mode=ParseMode.HTML
+                        )
+                
+                return result
+                
+            except Exception as e:
+                logger.error(f"Ошибка при выполнении команды: {e}")
+                # В случае ошибки пробуем отправить уведомление в ЛС
+                try:
+                    error_msg = f"❌ <b>Ошибка при выполнении команды</b>\n\n{str(e)[:200]}"
+                    await context.bot.send_message(
+                        chat_id=user_chat_id,
+                        text=error_msg,
+                        parse_mode=ParseMode.HTML
+                    )
+                except:
+                    pass
+                raise
+        
+        except Exception as e:
+            logger.error(f"Ошибка в декораторе send_to_private_chat: {e}")
+            raise
+    
     return wrapper
 
 def escape_html_simple(text: str) -> str:
@@ -187,66 +280,6 @@ def clean_telegram_html(text: str) -> str:
     
     return text
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /start с HTML форматированием"""
-    user = update.effective_user
-    
-    html_welcome = (
-        f"<b>Привет, {escape_html_simple(user.first_name)}!</b> Я бот для создания кратких резюме обсуждений в Telegram.\n\n"
-        "<b>Доступные команды:</b>\n"
-        "• <code>/summarize [количество]</code> - Получить резюме последних сообщений\n"
-        "• <code>/topics [количество]</code> - Анализ основных тем обсуждения\n"
-        "• <code>/export &lt;формат&gt; [количество]</code> - Экспорт данных чата\n"
-        "• <code>/stats</code> - Статистика сохраненных сообщений\n"
-        "• <code>/clear_history</code> - Очистить историю сообщений\n\n"
-        "<b>Доступные форматы для экспорта:</b> text, json, summary\n\n"
-        "<b>Примеры использования:</b>\n"
-        "• <code>/summarize 20</code> - суммаризация 20 сообщений\n"
-        "• <code>/export json 30</code> - экспорт 30 сообщений в JSON\n"
-        "• <code>/export summary</code> - экспорт в виде резюме\n\n"
-        "<i>Бот использует HTML форматирование для лучшей читаемости результатов.</i>"
-    )
-    
-    await update.message.reply_text(
-        html_welcome,
-        parse_mode=ParseMode.HTML
-    )
-
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    Обработчик всех входящих сообщений.
-    Сохраняет текстовые сообщения в файловое хранилище.
-    """
-    try:
-        if update.message:
-            user = update.effective_user
-            chat_id = update.effective_chat.id
-            
-            # Сохраняем текстовые сообщения
-            if update.message.text and not update.message.text.startswith('/'):
-                message_data = {
-                    'message_id': update.message.message_id,
-                    'user_id': user.id,
-                    'username': user.username,
-                    'first_name': user.first_name,
-                    'last_name': user.last_name,
-                    'text': update.message.text,
-                    'date': update.message.date,
-                    'timestamp': update.message.date.timestamp() if update.message.date else datetime.now().timestamp(),
-                    'chat_id': chat_id
-                }
-                
-                # Сохраняем в хранилище
-                success = message_storage.add_message(chat_id, message_data)
-                
-                if success:
-                    logger.debug(f"Сообщение сохранено: chat_id={chat_id}, user={user.first_name}, text={update.message.text[:50]}...")
-                else:
-                    logger.error(f"Ошибка сохранения сообщения: chat_id={chat_id}")
-            
-    except Exception as e:
-        logger.error(f"Ошибка при обработке сообщения: {e}")
-
 async def get_recent_messages_from_storage(chat_id: int, limit: int = 15) -> list:
     """
     Получение последних сообщений из файлового хранилища
@@ -276,16 +309,71 @@ async def get_recent_messages_from_storage(chat_id: int, limit: int = 15) -> lis
                 'timestamp': msg.get('timestamp')
             })
         
-        logger.info(f"Получено {len(messages)} сообщений из хранилища для чата {chat_id}")
+        logger.debug(f"Получено {len(messages)} сообщений из хранилища для чата {chat_id}")
         return messages
         
     except Exception as e:
         logger.error(f"Ошибка при получении сообщений из хранилища: {e}")
         return []
 
+# Обновленные команды бота
+
 @command_handler
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик команды /start с регистрацией пользователя"""
+    user = update.effective_user
+    chat = update.effective_chat
+    
+    # Регистрируем пользователя
+    if chat.type == "private":
+        user_data_manager.add_user(user.id, chat.id)
+        logger.info(f"Зарегистрирован пользователь {user.id} (chat_id: {chat.id})")
+        
+        html_welcome = (
+            f"<b>Привет, {escape_html_simple(user.first_name)}!</b> 🎉\n\n"
+            f"<b>✅ Вы успешно зарегистрированы!</b>\n"
+            f"Теперь я буду отправлять результаты команд в этот диалог.\n\n"
+            f"<b>Доступные команды:</b>\n"
+            "• <code>/summarize [количество]</code> - Получить резюме последних сообщений\n"
+            "• <code>/topics [количество]</code> - Анализ основных тем обсуждения\n"
+            "• <code>/export &lt;формат&gt; [количество]</code> - Экспорт данных чата\n"
+            "• <code>/stats</code> - Статистика сохраненных сообщений\n"
+            "• <code>/clear_history</code> - Очистить историю сообщений\n"
+            "• <code>/my_info</code> - Информация о вашем аккаунте\n\n"
+            f"<b>📢 Используйте команды в групповых чатах!</b>\n"
+            f"Результаты будут приходить сюда, в личные сообщения.\n\n"
+            f"<i>Ваш ID: <code>{user.id}</code></i>"
+        )
+    else:
+        # В групповом чате показываем урезанное сообщение
+        user_chat_id = user_data_manager.get_user_chat_id(user.id)
+        
+        if user_chat_id:
+            html_welcome = (
+                f"<b>Привет, {escape_html_simple(user.first_name)}!</b> 👋\n\n"
+                f"<b>✅ Вы уже зарегистрированы!</b>\n"
+                f"Результаты команд будут отправляться в ваши личные сообщения.\n\n"
+                f"<i>Используйте команды бота в этом чате.</i>"
+            )
+        else:
+            html_welcome = (
+                f"<b>Привет, {escape_html_simple(user.first_name)}!</b>\n\n"
+                f"<b>📝 Для использования команд бота:</b>\n"
+                f"1. Перейдите в диалог со мной: @{context.bot.username}\n"
+                f"2. Отправьте <code>/start</code>\n"
+                f"3. Вернитесь сюда и используйте команды\n\n"
+                f"<i>Результаты будут приходить в личные сообщения.</i>"
+            )
+    
+    await update.message.reply_text(
+        html_welcome,
+        parse_mode=ParseMode.HTML
+    )
+
+@command_handler
+@send_to_private_chat
 async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /summarize с HTML выводом"""
+    """Обработчик команды /summarize с отправкой в личные сообщения"""
     user = update.effective_user
     chat_id = update.effective_chat.id
     
@@ -310,16 +398,18 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         if not messages:
             logger.warning(f"Не найдено сообщений в хранилище для чата {chat_id}")
-            await processing_message.edit_text(
-                "<b>⚠️ Не найдено сохраненных сообщений</b>\n\n"
-                "<i>Возможные причины:</i>\n"
-                "• В чате нет сохраненных сообщений\n"
-                "• Бот был добавлен недавно\n"
-                "• Сообщения были удалены\n\n"
-                "<i>Решение: отправьте несколько текстовых сообщений в чат</i>",
-                parse_mode=ParseMode.HTML
-            )
-            return
+            return {
+                'private_message': (
+                    "<b>⚠️ Не найдено сохраненных сообщений</b>\n\n"
+                    "<i>Возможные причины:</i>\n"
+                    "• В чате нет сохраненных сообщений\n"
+                    "• Бот был добавлен недавно\n"
+                    "• Сообщения были удалены\n\n"
+                    "<i>Решение: отправьте несколько текстовых сообщений в чат</i>"
+                ),
+                'html': True,
+                'notify_group': False
+            }
         
         logger.info(f"Получено {len(messages)} сообщений для суммаризации")
         
@@ -328,10 +418,9 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode=ParseMode.HTML
         )
         
-        # Получение резюме от AI (через ai_service из bot_data)
+        # Получение резюме от AI
         ai_service = context.application.bot_data.get('ai_service')
         if ai_service is None:
-            # Если ai_service нет в bot_data, создаем новый
             ai_service = AIService()
             await ai_service.initialize()
             context.application.bot_data['ai_service'] = ai_service
@@ -341,25 +430,46 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Дополнительная очистка HTML перед отправкой
         cleaned_summary = clean_telegram_html(summary)
         
-        # Отправка резюме пользователю с HTML парсингом
-        await processing_message.edit_text(
-            f"<b>💬 Резюме обсуждения ({len(messages)} сообщений):</b>\n\n{cleaned_summary}",
-            parse_mode=ParseMode.HTML
-        )
+        # Удаляем сообщение о обработке
+        await processing_message.delete()
         
         logger.info(f"Суммаризация завершена успешно для чата {chat_id}")
+        
+        # Возвращаем результат для отправки в ЛС
+        return {
+            'private_message': (
+                f"<b>💬 Резюме обсуждения</b>\n"
+                f"<i>Чат ID: <code>{chat_id}</code></i>\n"
+                f"<i>Сообщений: {len(messages)}</i>\n\n"
+                f"{cleaned_summary}"
+            ),
+            'html': True,
+            'notify_group': True
+        }
     
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /summarize: {e}", exc_info=True)
-        error_msg = escape_html_simple(f"Произошла ошибка при создании резюме: {str(e)[:100]}")
-        await processing_message.edit_text(
-            f"<b>❌ Ошибка</b>\n\n{error_msg}\n\n<i>Пожалуйста, проверьте права бота в чате.</i>",
-            parse_mode=ParseMode.HTML
-        )
         
+        try:
+            await processing_message.delete()
+        except:
+            pass
+        
+        error_msg = escape_html_simple(f"Произошла ошибка при создании резюме: {str(e)[:100]}")
+        return {
+            'private_message': (
+                f"<b>❌ Ошибка при суммаризации</b>\n\n"
+                f"{error_msg}\n\n"
+                f"<i>Чат ID: <code>{chat_id}</code></i>"
+            ),
+            'html': True,
+            'notify_group': True
+        }
+
 @command_handler
+@send_to_private_chat
 async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /topics для анализа основных тем обсуждения"""
+    """Обработчик команды /topics с отправкой в личные сообщения"""
     user = update.effective_user
     chat_id = update.effective_chat.id
     
@@ -379,12 +489,15 @@ async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
         messages = await get_recent_messages_from_storage(chat_id, messages_count)
         
         if not messages:
-            await processing_message.edit_text(
-                "<b>⚠️ Нет сохраненных сообщений</b>\n\n"
-                "<i>В чате нет текстовых сообщений для анализа тем.</i>",
-                parse_mode=ParseMode.HTML
-            )
-            return
+            return {
+                'private_message': (
+                    "<b>⚠️ Нет сохраненных сообщений</b>\n\n"
+                    "<i>В чате нет текстовых сообщений для анализа тем.</i>\n\n"
+                    f"<i>Чат ID: <code>{chat_id}</code></i>"
+                ),
+                'html': True,
+                'notify_group': False
+            }
         
         await processing_message.edit_text(
             f"⏳ <b>Анализирую темы в {len(messages)} сообщениях...</b>",
@@ -400,22 +513,44 @@ async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         topics_analysis = await ai_service.analyze_topics(messages)
         
-        # Отправка результата пользователю с HTML парсингом
-        await processing_message.edit_text(
-            f"<b>📊 Анализ тем обсуждения ({len(messages)} сообщений):</b>\n\n{topics_analysis}",
-            parse_mode=ParseMode.HTML
-        )
+        # Удаляем сообщение о обработке
+        await processing_message.delete()
+        
+        # Возвращаем результат для отправки в ЛС
+        return {
+            'private_message': (
+                f"<b>📊 Анализ тем обсуждения</b>\n"
+                f"<i>Чат ID: <code>{chat_id}</code></i>\n"
+                f"<i>Сообщений: {len(messages)}</i>\n\n"
+                f"{topics_analysis}"
+            ),
+            'html': True,
+            'notify_group': True
+        }
     
     except Exception as e:
         logger.error(f"Ошибка при выполнении команды /topics: {e}")
         
-        # Уведомление администратора о проблеме
-        error_message = f"Ошибка при выполнении команды /topics:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
-        await NotificationManager.notify_admin(error_message, level="ERROR")
+        try:
+            await processing_message.delete()
+        except:
+            pass
+        
+        error_msg = escape_html_simple(f"Произошла ошибка при анализе тем: {str(e)[:100]}")
+        return {
+            'private_message': (
+                f"<b>❌ Ошибка при анализе тем</b>\n\n"
+                f"{error_msg}\n\n"
+                f"<i>Чат ID: <code>{chat_id}</code></i>"
+            ),
+            'html': True,
+            'notify_group': True
+        }
 
 @command_handler
+@send_to_private_chat
 async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /export для экспорта данных чата в файлы"""
+    """Обработчик команды /export с отправкой файлов в личные сообщения"""
     user = update.effective_user
     chat_id = update.effective_chat.id
     
@@ -428,36 +563,44 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         # Проверка аргументов
         if not context.args:
-            await processing_message.edit_text(
-                "<b>📁 Экспорт данных чата</b>\n\n"
-                "<b>Использование:</b>\n"
-                "<code>/export text [количество]</code> - экспорт в текстовый файл (.txt)\n"
-                "<code>/export json [количество]</code> - экспорт в JSON файл (.json)\n"
-                "<code>/export summary [количество]</code> - экспорт резюме в текстовый файл\n\n"
-                "<b>Примеры:</b>\n"
-                "<code>/export text 50</code> - 50 сообщений в txt\n"
-                "<code>/export json</code> - все сообщения в json\n"
-                "<code>/export summary 30</code> - резюме 30 сообщений в txt",
-                parse_mode=ParseMode.HTML
-            )
-            return
+            await processing_message.delete()
+            return {
+                'private_message': (
+                    "<b>📁 Экспорт данных чата</b>\n\n"
+                    "<b>Использование:</b>\n"
+                    "<code>/export text [количество]</code> - экспорт в текстовый файл (.txt)\n"
+                    "<code>/export json [количество]</code> - экспорт в JSON файл (.json)\n"
+                    "<code>/export summary [количество]</code> - экспорт резюме в текстовый файл\n\n"
+                    "<b>Примеры:</b>\n"
+                    "<code>/export text 50</code> - 50 сообщений в txt\n"
+                    "<code>/export json</code> - все сообщения в json\n"
+                    "<code>/export summary 30</code> - резюме 30 сообщений в txt\n\n"
+                    f"<i>Чат ID: <code>{chat_id}</code></i>"
+                ),
+                'html': True,
+                'notify_group': False
+            }
         
         # Получение формата экспорта
         format_type = context.args[0].lower()
         if format_type not in ["text", "json", "summary"]:
-            await processing_message.edit_text(
-                "<b>⚠️ Неподдерживаемый формат</b>\n\n"
-                "<b>Доступные форматы:</b>\n"
-                "• <code>text</code> - экспорт в текстовый файл (.txt)\n"
-                "• <code>json</code> - экспорт в JSON файл (.json)\n"
-                "• <code>summary</code> - экспорт резюме в текстовый файл\n\n"
-                "<b>Примеры:</b>\n"
-                "<code>/export text 50</code>\n"
-                "<code>/export json</code>\n"
-                "<code>/export summary 30</code>",
-                parse_mode=ParseMode.HTML
-            )
-            return
+            await processing_message.delete()
+            return {
+                'private_message': (
+                    "<b>⚠️ Неподдерживаемый формат</b>\n\n"
+                    "<b>Доступные форматы:</b>\n"
+                    "• <code>text</code> - экспорт в текстовый файл (.txt)\n"
+                    "• <code>json</code> - экспорт в JSON файл (.json)\n"
+                    "• <code>summary</code> - экспорт резюме в текстовый файл\n\n"
+                    "<b>Примеры:</b>\n"
+                    "<code>/export text 50</code>\n"
+                    "<code>/export json</code>\n"
+                    "<code>/export summary 30</code>\n\n"
+                    f"<i>Чат ID: <code>{chat_id}</code></i>"
+                ),
+                'html': True,
+                'notify_group': False
+            }
         
         # Получение количества сообщений
         messages_count = DEFAULT_MESSAGES_COUNT
@@ -468,12 +611,16 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         messages = await get_recent_messages_from_storage(chat_id, messages_count)
         
         if not messages:
-            await processing_message.edit_text(
-                "<b>⚠️ Нет сообщений для экспорта</b>\n\n"
-                "<i>В чате нет сохраненных текстовых сообщений.</i>",
-                parse_mode=ParseMode.HTML
-            )
-            return
+            await processing_message.delete()
+            return {
+                'private_message': (
+                    "<b>⚠️ Нет сообщений для экспорта</b>\n\n"
+                    "<i>В чате нет сохраненных текстовых сообщений.</i>\n\n"
+                    f"<i>Чат ID: <code>{chat_id}</code></i>"
+                ),
+                'html': True,
+                'notify_group': False
+            }
         
         await processing_message.edit_text(
             f"⏳ <b>Подготавливаю экспорт {len(messages)} сообщений...</b>",
@@ -494,19 +641,19 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Получаем данные в формате JSON
             data = await ai_service.export_chat_data(messages, "json", return_raw=True)
             file_extension = ".json"
-            filename = f"chat_export_{chat_id}_{timestamp}.json"
+            filename = f"chat_{chat_id}_export_{timestamp}.json"
             mime_type = "application/json"
         elif format_type == "summary":
             # Получаем резюме
             data = await ai_service.export_chat_data(messages, "summary", return_raw=True)
             file_extension = ".txt"
-            filename = f"chat_summary_{chat_id}_{timestamp}.txt"
+            filename = f"chat_{chat_id}_summary_{timestamp}.txt"
             mime_type = "text/plain"
         else:  # text
             # Получаем текстовый экспорт
             data = await ai_service.export_chat_data(messages, "text", return_raw=True)
             file_extension = ".txt"
-            filename = f"chat_messages_{chat_id}_{timestamp}.txt"
+            filename = f"chat_{chat_id}_messages_{timestamp}.txt"
             mime_type = "text/plain"
         
         # Сохраняем во временный файл
@@ -516,38 +663,42 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             temp_file_path = temp_file.name
         
         try:
-            # Превью для пользователя
-            preview = await ai_service.export_chat_data(messages, format_type, return_raw=False)
+            # Получаем chat_id пользователя для отправки в ЛС
+            user_chat_id = user_data_manager.get_user_chat_id(user.id)
             
-            # Отправляем файл с превью
+            if not user_chat_id:
+                raise Exception("Пользователь не зарегистрирован в ЛС")
+            
+            # Отправляем файл в личные сообщения
             with open(temp_file_path, "rb") as file:
                 if format_type == "json":
                     caption = (
                         f"📁 <b>Экспорт JSON</b>\n\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n"
                         f"• Сообщений: <code>{len(messages)}</code>\n"
-                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
-                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n\n"
                         f"<i>Файл содержит полные данные с метаданными очистки.</i>"
                     )
                 elif format_type == "summary":
                     caption = (
                         f"📋 <b>Резюме чата</b>\n\n"
-                        f"• Сообщений проанализировано: <code>{len(messages)}</code>\n"
-                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
-                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n"
+                        f"• Сообщений: <code>{len(messages)}</code>\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n\n"
                         f"<i>Файл содержит краткое резюме обсуждения.</i>"
                     )
                 else:  # text
                     caption = (
                         f"📝 <b>Текстовый экспорт</b>\n\n"
+                        f"• Чат ID: <code>{chat_id}</code>\n"
                         f"• Сообщений: <code>{len(messages)}</code>\n"
-                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n"
-                        f"• Чат ID: <code>{chat_id}</code>\n\n"
+                        f"• Размер: <code>{len(data) / 1024:.1f} KB</code>\n\n"
                         f"<i>Файл содержит полный текст сообщений.</i>"
                     )
                 
-                # Отправляем файл
-                await update.message.reply_document(
+                # Отправляем файл в личные сообщения
+                await context.bot.send_document(
+                    chat_id=user_chat_id,
                     document=file,
                     filename=filename,
                     caption=caption,
@@ -558,7 +709,14 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await processing_message.delete()
             
             # Логируем успешный экспорт
-            logger.info(f"Экспорт {format_type} выполнен для чата {chat_id}: {len(messages)} сообщений, {len(data)} байт")
+            logger.info(f"Экспорт {format_type} выполнен для пользователя {user.id}, чат {chat_id}")
+            
+            # Возвращаем результат для уведомления в группе
+            return {
+                'private_message': None,  # Уже отправили файл
+                'html': True,
+                'notify_group': True
+            }
             
         finally:
             # Удаляем временный файл
@@ -571,56 +729,53 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.error(f"Ошибка при выполнении команды /export: {e}", exc_info=True)
         
         try:
-            error_msg = escape_html_simple(f"Произошла ошибка при экспорте: {str(e)[:200]}")
-            await processing_message.edit_text(
-                f"<b>❌ Ошибка экспорта</b>\n\n{error_msg}",
-                parse_mode=ParseMode.HTML
-            )
+            await processing_message.delete()
         except:
-            await update.message.reply_text(
-                f"<b>❌ Ошибка при экспорте</b>\n\n<i>Попробуйте позже.</i>",
-                parse_mode=ParseMode.HTML
-            )
+            pass
         
-        # Уведомление администратора о проблеме
-        error_message = f"Ошибка при выполнении команды /export:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
-        await NotificationManager.notify_admin(error_message, level="ERROR")
+        error_msg = escape_html_simple(f"Произошла ошибка при экспорте: {str(e)[:200]}")
+        return {
+            'private_message': (
+                f"<b>❌ Ошибка экспорта</b>\n\n"
+                f"{error_msg}\n\n"
+                f"<i>Чат ID: <code>{chat_id}</code></i>"
+            ),
+            'html': True,
+            'notify_group': True
+        }
+
 @command_handler
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /stats для отображения статистики"""
+    """Обработчик команды /stats (остается в текущем чате)"""
     user = update.effective_user
     chat_id = update.effective_chat.id
     
     try:
         # Получаем статистику хранилища
-        stats_data = message_storage.get_statistics()
+        storage_stats = message_storage.get_statistics()
         
         # Получаем статистику для текущего чата
         chat_messages = message_storage.load_messages(chat_id)
         chat_message_count = len(chat_messages)
         
+        # Получаем статистику пользователей
+        user_stats = user_data_manager.get_statistics()
+        
         # Формируем HTML сообщение
         stats_message = (
-            f"<b>📊 Статистика сохраненных сообщений</b>\n\n"
-            f"<b>Общая статистика:</b>\n"
-            f"• Всего чатов: <code>{stats_data['total_chats']}</code>\n"
-            f"• Всего сообщений: <code>{stats_data['total_messages']}</code>\n"
-            f"• Директория: <code>{stats_data['storage_dir']}</code>\n\n"
-            f"<b>Статистика текущего чата (ID: {chat_id}):</b>\n"
-            f"• Сообщений сохранено: <code>{chat_message_count}</code>\n"
+            f"<b>📊 Статистика системы</b>\n\n"
+            f"<b>Хранилище сообщений:</b>\n"
+            f"• Всего чатов: <code>{storage_stats['total_chats']}</code>\n"
+            f"• Всего сообщений: <code>{storage_stats['total_messages']}</code>\n"
+            f"• Текущий чат: <code>{chat_message_count}</code> сообщений\n\n"
+            f"<b>Пользователи:</b>\n"
+            f"• Зарегистрировано: <code>{user_stats['total_users']}</code>\n"
+            f"• Вы: <code>{'✅' if user_data_manager.user_exists(user.id) else '❌'}</code>\n\n"
+            f"<b>Система:</b>\n"
+            f"• Чат ID: <code>{chat_id}</code>\n"
+            f"• Ваш ID: <code>{user.id}</code>\n\n"
+            f"<i>Используйте <code>/my_info</code> для подробной информации о вашем аккаунте.</i>"
         )
-        
-        # Добавляем информацию о последних сообщениях
-        if chat_messages:
-            latest_message = chat_messages[-1]
-            if isinstance(latest_message.get('date'), str):
-                date_str = latest_message['date']
-            elif latest_message.get('timestamp'):
-                date_str = datetime.fromtimestamp(latest_message['timestamp']).strftime('%Y-%m-%d %H:%M:%S')
-            else:
-                date_str = "Неизвестно"
-            
-            stats_message += f"• Последнее сообщение: <code>{date_str}</code>\n"
         
         await update.message.reply_text(
             stats_message,
@@ -633,6 +788,53 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при получении статистики.</i>",
             parse_mode=ParseMode.HTML
         )
+
+@command_handler
+async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда для получения информации о своем аккаунте"""
+    user = update.effective_user
+    chat = update.effective_chat
+    
+    # Получаем данные пользователя
+    user_chat_id = user_data_manager.get_user_chat_id(user.id)
+    
+    if user_chat_id:
+        html_message = (
+            f"<b>👤 Информация о вашем аккаунте</b>\n\n"
+            f"<b>Основные данные:</b>\n"
+            f"• ID пользователя: <code>{user.id}</code>\n"
+            f"• Имя: <code>{escape_html_simple(user.first_name)}</code>\n"
+            f"• Фамилия: <code>{escape_html_simple(user.last_name) if user.last_name else '—'}</code>\n"
+            f"• Username: <code>@{user.username if user.username else '—'}</code>\n\n"
+            f"<b>Настройки бота:</b>\n"
+            f"• Чат с ботом: <code>{user_chat_id}</code>\n"
+            f"• Зарегистрирован: ✅ Да\n"
+            f"• Команды в ЛС: ✅ Активны\n\n"
+            f"<i>Результаты команд будут отправляться в ваши личные сообщения.</i>"
+        )
+    else:
+        html_message = (
+            f"<b>👤 Информация о вашем аккаунте</b>\n\n"
+            f"<b>Основные данные:</b>\n"
+            f"• ID пользователя: <code>{user.id}</code>\n"
+            f"• Имя: <code>{escape_html_simple(user.first_name)}</code>\n"
+            f"• Фамилия: <code>{escape_html_simple(user.last_name) if user.last_name else '—'}</code>\n"
+            f"• Username: <code>@{user.username if user.username else '—'}</code>\n\n"
+            f"<b>Настройки бота:</b>\n"
+            f"• Чат с ботом: ❌ Не настроен\n"
+            f"• Зарегистрирован: ❌ Нет\n"
+            f"• Команды в ЛС: ❌ Недоступны\n\n"
+            f"<b>Для активации:</b>\n"
+            f"1. Перейдите в диалог со мной: @{context.bot.username}\n"
+            f"2. Отправьте команду <code>/start</code>\n"
+            f"3. После этого вы сможете использовать команды\n\n"
+            f"<i>Результаты будут приходить в личные сообщения.</i>"
+        )
+    
+    await update.message.reply_text(
+        html_message,
+        parse_mode=ParseMode.HTML
+    )
 
 @command_handler
 async def clear_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -753,16 +955,63 @@ async def error_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode=ParseMode.HTML
         )
 
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Обработчик всех входящих сообщений.
+    Сохраняет текстовые сообщения в файловое хранилище.
+    """
+    try:
+        if update.message:
+            user = update.effective_user
+            chat = update.effective_chat
+            
+            # Если это приватный чат и пользователь отправляет любое сообщение,
+            # проверяем, зарегистрирован ли он
+            if chat.type == "private" and not update.message.text.startswith('/'):
+                if not user_data_manager.user_exists(user.id):
+                    # Регистрируем пользователя при первом сообщении в ЛС
+                    user_data_manager.add_user(user.id, chat.id)
+                    logger.info(f"Авторегистрация пользователя {user.id} (chat_id: {chat.id})")
+                    
+                    await update.message.reply_text(
+                        f"✅ <b>Вы автоматически зарегистрированы!</b>\n\n"
+                        f"Теперь вы можете использовать команды бота в групповых чатах.\n"
+                        f"Результаты будут приходить в этот диалог.\n\n"
+                        f"<i>Ваш ID: <code>{user.id}</code></i>",
+                        parse_mode=ParseMode.HTML
+                    )
+            
+            # Сохраняем текстовые сообщения в групповых чатах
+            if update.message.text and not update.message.text.startswith('/') and chat.type != "private":
+                message_data = {
+                    'message_id': update.message.message_id,
+                    'user_id': user.id,
+                    'username': user.username,
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
+                    'text': update.message.text,
+                    'date': update.message.date,
+                    'timestamp': update.message.date.timestamp() if update.message.date else datetime.now().timestamp(),
+                    'chat_id': chat.id
+                }
+                
+                # Сохраняем в хранилище
+                success = message_storage.add_message(chat.id, message_data)
+                
+                if success:
+                    logger.debug(f"Сообщение сохранено: chat_id={chat.id}, user={user.first_name}")
+                else:
+                    logger.error(f"Ошибка сохранения сообщения: chat_id={chat.id}")
+            
+    except Exception as e:
+        logger.error(f"Ошибка при обработке сообщения: {e}")
+
 async def main_async():
     """Асинхронная основная функция"""
     try:
         # Проверка конфигурации
         if not TELEGRAM_TOKEN:
             print("❌ Ошибка: TELEGRAM_TOKEN не задан в файле sumBot.conf")
-            print("Создайте файл sumBot.conf в корне проекта или папке frontend")
-            print("Пример содержимого:")
-            print("TELEGRAM_TOKEN=ваш_токен_телеграм_бота")
-            print("OPENROUTER_API_KEY=ваш_ключ_api_openrouter")
             return
         
         print("✅ Конфигурация загружена успешно")
@@ -778,7 +1027,12 @@ async def main_async():
         # Добавление обработчиков команд
         application.add_handler(CommandHandler("start", start))
         application.add_handler(CommandHandler("summarize", summarize))
-        # Добавьте остальные обработчики команд здесь
+        application.add_handler(CommandHandler("topics", topics))
+        application.add_handler(CommandHandler("export", export_chat))
+        application.add_handler(CommandHandler("stats", stats))
+        application.add_handler(CommandHandler("clear_history", clear_history))
+        application.add_handler(CommandHandler("test_notification", test_notification))
+        application.add_handler(CommandHandler("my_info", my_info))  # Новая команда
         
         # Добавляем обработчик всех сообщений для сохранения
         application.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, handle_message))
@@ -787,20 +1041,31 @@ async def main_async():
         application.add_error_handler(error_handler)
         
         # Логирование запуска бота
-        logger.info("AI Summary Bot запущен")
+        logger.info("AI Summary Bot запущен с поддержкой ЛС")
         print("✅ AI Summary Bot запущен успешно!")
         
-        # Выводим информацию о хранилище
+        # Выводим информацию о хранилищах
         storage_stats = message_storage.get_statistics()
+        user_stats = user_data_manager.get_statistics()
+        
         print(f"📁 Хранилище сообщений: {storage_stats['storage_dir']}")
         print(f"📊 Сохранено чатов: {storage_stats['total_chats']}")
         print(f"💾 Сохранено сообщений: {storage_stats['total_messages']}")
+        print(f"👤 Зарегистрировано пользователей: {user_stats['total_users']}")
+        print(f"📄 Файл данных пользователей: {user_stats['data_file']}")
+        
+        print(f"📝 Логирование в: {LOG_PATH}")
+        print(f"💾 Сообщения сохраняются в: chats_data/")
+        print(f"👤 Данные пользователей в: data/users_data.json")
+        print(f"🚀 Результаты команд отправляются в личные сообщения")
         
         # Уведомление администратора
         if ADMIN_CHAT_ID:
             try:
                 await NotificationManager.notify_admin(
-                    message="AI Summary Bot был запущен",
+                    message=f"AI Summary Bot был запущен\n"
+                           f"Пользователей: {user_stats['total_users']}\n"
+                           f"Чатов: {storage_stats['total_chats']}",
                     subject="Запуск бота",
                     level="INFO",
                     include_traceback=False
@@ -809,9 +1074,6 @@ async def main_async():
             except Exception as e:
                 print(f"⚠️  Не удалось отправить уведомление о запуске: {e}")
         
-        print(f"📝 Логирование в: {LOG_PATH}")
-        print(f"💾 Сообщения сохраняются в: chats_data/")
-        print(f"📄 Используется HTML форматирование в ответах")
         print("\n🔄 Бот запущен. Нажмите Ctrl+C для остановки\n")
         
         # Запуск бота
@@ -844,7 +1106,7 @@ def main():
         application = Application.builder().token(TELEGRAM_TOKEN).build()
         application.bot_data['ai_service'] = ai_service
         
-        # ДОБАВЬТЕ ВСЕ ОБРАБОТЧИКИ КОМАНД:
+        # Добавляем все обработчики команд
         application.add_handler(CommandHandler("start", start))
         application.add_handler(CommandHandler("summarize", summarize))
         application.add_handler(CommandHandler("topics", topics))
@@ -852,17 +1114,18 @@ def main():
         application.add_handler(CommandHandler("stats", stats))
         application.add_handler(CommandHandler("clear_history", clear_history))
         application.add_handler(CommandHandler("test_notification", test_notification))
+        application.add_handler(CommandHandler("my_info", my_info))
         
         # Добавляем обработчик всех сообщений для сохранения
         application.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, handle_message))
         
-        print("✅ Бот запускается с полным набором команд...")
+        print("✅ Бот запускается с поддержкой личных сообщений...")
         application.run_polling()
         
     except KeyboardInterrupt:
         print("\n🛑 Бот остановлен")
     except Exception as e:
-        print(f"❌ Ошибка: {e}")      
+        print(f"❌ Ошибка: {e}")
+
 if __name__ == "__main__":
     main()
-

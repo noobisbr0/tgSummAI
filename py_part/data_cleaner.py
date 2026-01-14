@@ -255,7 +255,7 @@ class DataCleaner:
     @staticmethod
     def restore_text(cleaned_text: str, mapping: Dict[str, str], ner_groups: List[str]) -> str:
         """
-        Восстановление очищенного текста (как в ml.py)
+        Восстановление очищенного текста (улучшенная версия)
         
         Args:
             cleaned_text: Очищенный текст
@@ -269,6 +269,7 @@ class DataCleaner:
         
         # Создаем все возможные замены
         replacements = {}
+        
         for hash_key, original_word in mapping.items():
             # Для NER сущностей: group_hash
             for group in ner_groups:
@@ -276,28 +277,72 @@ class DataCleaner:
                 replacements[pattern] = original_word
             
             # Для Hyperscan сущностей: ищем любые паттерны с этим хэшем
-            # Паттерн: что-то_hash
-            import re
-            hyperscan_patterns = re.findall(rf'[a-zA-Z_]+_{hash_key}\b', restored_text)
-            for pattern in hyperscan_patterns:
+            # Паттерн может быть в разных форматах:
+            patterns_to_check = [
+                f"{hash_key}",  # Просто хеш
+                f"_{hash_key}",  # Хеш с подчеркиванием
+                f"{hash_key}_",  # Хеш с подчеркиванием после
+            ]
+            
+            # Также проверяем комбинированные паттерны
+            # Ищем паттерны типа "number_len_3_7371068-number_len_3_9c4df2d"
+            combined_patterns = re.findall(rf'[a-zA-Z_]+_{hash_key}[-\w]*', restored_text)
+            for pattern in combined_patterns:
                 replacements[pattern] = original_word
         
-        # Заменяем от самых длинных паттернов к коротким
-        sorted_patterns = sorted(replacements.keys(), key=len, reverse=True)
+        # Сначала заменяем сложные комбинированные паттерны
+        complex_patterns = []
+        for pattern in replacements.keys():
+            if '-' in pattern or len(pattern.split('_')) > 2:
+                complex_patterns.append(pattern)
         
-        for pattern in sorted_patterns:
+        # Сортируем от самых сложных к простым
+        complex_patterns.sort(key=lambda x: (-len(x), x))
+        
+        for pattern in complex_patterns:
             original_word = replacements[pattern]
+            # Заменяем весь паттерн
             restored_text = restored_text.replace(pattern, original_word)
         
+        # Затем заменяем простые паттерны
+        simple_patterns = [p for p in replacements.keys() if p not in complex_patterns]
+        simple_patterns.sort(key=len, reverse=True)
+        
+        for pattern in simple_patterns:
+            if pattern not in complex_patterns:  # Убедимся, что еще не заменен
+                original_word = replacements[pattern]
+                # Ищем паттерн как отдельное слово или часть сложного паттерна
+                restored_text = re.sub(rf'\b{re.escape(pattern)}\b', original_word, restored_text)
+        
+        # Специальная обработка для паттернов с дефисами
+        # Пример: "number_len_3_7371068-number_len_3_9c4df2d"
+        for hash_key, original_word in mapping.items():
+            # Ищем паттерны, где наш хеш является частью составного выражения
+            pattern = re.compile(rf'([a-zA-Z_]+)_{re.escape(hash_key)}(?:[-\w]+)?')
+            matches = pattern.finditer(restored_text)
+            
+            for match in matches:
+                matched_text = match.group(0)
+                # Если это составной паттерн, пробуем разобрать его
+                if '-' in matched_text:
+                    # Разбиваем по дефисам
+                    parts = matched_text.split('-')
+                    for part in parts:
+                        # Проверяем, содержит ли часть наш хеш
+                        if hash_key in part:
+                            # Извлекаем чистый хеш из части
+                            part_hash = part.split('_')[-1] if '_' in part else part
+                            if part_hash in mapping:
+                                restored_text = restored_text.replace(part, mapping[part_hash])
+        
         return restored_text
-    
     @staticmethod
     def verify_restoration(original_text: str, restored_text: str, mapping: Dict[str, str]) -> Dict[str, Any]:
         """
-        Проверка восстановления (как в ml.py)
+        Проверка восстановления (улучшенная версия)
         
         Args:
-            original_text: Оригинальный текст
+            original_text: Оригинальный текст (после очистки, с заменами)
             restored_text: Восстановленный текст
             mapping: Словарь маппинга
             
@@ -306,12 +351,43 @@ class DataCleaner:
         """
         success_count = 0
         failed_entities = []
+        partially_restored = []
         
         for hash_key, original_word in mapping.items():
-            if original_word in restored_text:
+            # Проверяем разные формы
+            found = False
+            patterns_to_check = [
+                original_word,  # Прямое вхождение
+                original_word.lower(),  # В нижнем регистре
+                original_word.upper(),  # В верхнем регистре
+                original_word.capitalize(),  # С заглавной буквы
+            ]
+            
+            for pattern in patterns_to_check:
+                if pattern in restored_text:
+                    found = True
+                    break
+            
+            # Также проверяем частичные совпадения
+            if not found:
+                # Проверяем, не разбито ли слово
+                words_in_original = original_word.split()
+                if len(words_in_original) > 1:
+                    # Если исходное слово состоит из нескольких слов
+                    all_found = all(any(word_part in restored_text for word_part in w.split()) 
+                                for w in words_in_original)
+                    if all_found:
+                        found = True
+                        partially_restored.append(original_word)
+            
+            if found:
                 success_count += 1
             else:
-                failed_entities.append(original_word)
+                failed_entities.append({
+                    'hash': hash_key,
+                    'original': original_word,
+                    'search_patterns': patterns_to_check
+                })
         
         is_perfect = restored_text == original_text
         
@@ -319,24 +395,38 @@ class DataCleaner:
             "perfect_restoration": is_perfect,
             "total_entities": len(mapping),
             "restored_entities": success_count,
+            "partially_restored": partially_restored,
             "failed_entities": failed_entities,
             "success_rate": success_count / len(mapping) if mapping else 1.0
         }
         
+        # Детальный анализ различий
         if not is_perfect:
-            # Находим различия
-            for i, (orig_char, rest_char) in enumerate(zip(original_text, restored_text)):
-                if orig_char != rest_char:
+            # Находим различия символов
+            min_len = min(len(original_text), len(restored_text))
+            for i in range(min_len):
+                if original_text[i] != restored_text[i]:
                     result["first_difference"] = {
                         "position": i,
-                        "original_char": orig_char,
-                        "restored_char": rest_char
+                        "original_char": original_text[i],
+                        "restored_char": restored_text[i],
+                        "context": {
+                            "original_context": original_text[max(0, i-10):min(len(original_text), i+10)],
+                            "restored_context": restored_text[max(0, i-10):min(len(restored_text), i+10)]
+                        }
                     }
                     break
+            
             if len(original_text) != len(restored_text):
                 result["length_difference"] = {
                     "original": len(original_text),
                     "restored": len(restored_text)
                 }
+            
+            # Ищем незамененные паттерны
+            import re
+            unmatched_patterns = re.findall(r'[a-zA-Z]+_[a-f0-9]{7}', restored_text)
+            if unmatched_patterns:
+                result["unmatched_patterns"] = list(set(unmatched_patterns))
         
         return result

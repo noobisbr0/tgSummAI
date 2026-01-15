@@ -58,15 +58,17 @@ class AIService:
                         else:
                             error_text = await response.text()
                             logging.error(
-                                f"Ошибка OpenRouter API: {
-                                    response.status} - {error_text}")
+                                f"Ошибка OpenRouter API: "
+                                f"{response.status} - {error_text}"
+                            )
 
                             if response.status == 429 and \
                                     attempt < max_retries - 1:
                                 wait_time = 2 ** attempt
                                 logging.warning(
                                     "Превышен лимит запросов. Повторная "
-                                    f"попытка через {wait_time} сек.")
+                                    f"попытка через {wait_time} сек."
+                                )
                                 time.sleep(wait_time)
                                 continue
 
@@ -78,8 +80,10 @@ class AIService:
                     wait_time = 2 ** attempt
                     time.sleep(wait_time)
                 else:
-                    return ("Произошла ошибка при обращении"
-                            " к API. Пожалуйста, попробуйте позже.")
+                    return (
+                        "Произошла ошибка при обращении"
+                        " к API. Пожалуйста, попробуйте позже."
+                    )
 
     async def process_messages_with_cleaning(self, messages):
         """
@@ -113,18 +117,20 @@ class AIService:
 
                 # Форматирование под HTML
                 formatted_messages.append(
-                    f"<b>{sender}</b>: {self._escape_html(cleaned_text)}")
+                    f"<b>{sender}</b>: {self._escape_html(cleaned_text)}"
+                )
 
                 self.logger.debug(
                     "Сообщение обработано: "
-                    f"{len(cleaned_result['mapping'])} сущностей")
+                    f"{len(cleaned_result['mapping'])} сущностей"
+                )
 
         self.logger.info(
-            f"Всего обработано сообщений: {
-                len(formatted_messages)}")
+            f"Всего обработано сообщений: {len(formatted_messages)}"
+        )
         self.logger.info(
-            f"Всего сущностей для восстановления: {
-                len(all_mapping)}")
+            f"Всего сущностей для восстановления: {len(all_mapping)}"
+        )
         self.logger.info(f"Группы сущностей: {list(all_ner_groups)}")
 
         return formatted_messages, all_mapping, list(all_ner_groups)
@@ -357,7 +363,8 @@ class AIService:
             # ml.py)
             if all_mapping:
                 restored_summary = self.data_cleaner.restore_text(
-                    cleaned_summary, all_mapping, all_ner_groups)
+                    cleaned_summary, all_mapping, all_ner_groups
+                )
 
                 # Проверяем восстановление
                 verification = self.data_cleaner.verify_restoration(
@@ -367,15 +374,17 @@ class AIService:
                 )
 
                 self.logger.info(
-                    f"Восстановление суммаризации: {
-                        verification['success_rate']:.1%} успешно")
+                    f"Восстановление суммаризации: "
+                    f"{verification['success_rate']:.1%} успешно"
+                )
 
                 if not verification["perfect_restoration"]:
                     self.logger.warning(
                         f"Не все сущности восстановлены: "
                         f"{verification['failed_entities'][:5]
                            if verification['failed_entities']
-                           else 'нет'}")
+                           else 'нет'}"
+                    )
 
                 return restored_summary
 
@@ -383,8 +392,10 @@ class AIService:
 
         except Exception as e:
             self.logger.error(f"Ошибка при суммаризации текста: {e}")
-            return ("Произошла ошибка при создании резюме."
-                    " Пожалуйста, попробуйте позже.")
+            return (
+                "Произошла ошибка при создании резюме."
+                " Пожалуйста, попробуйте позже."
+            )
 
     async def analyze_topics(self, messages):
         """Анализ основных тем обсуждения с очисткой данных"""
@@ -455,7 +466,8 @@ class AIService:
             # Восстанавливаем оригинальные сущности
             if all_mapping:
                 restored_analysis = self.data_cleaner.restore_text(
-                    cleaned_analysis, all_mapping, all_ner_groups)
+                    cleaned_analysis, all_mapping, all_ner_groups
+                )
 
                 # Проверяем восстановление
                 verification = self.data_cleaner.verify_restoration(
@@ -465,8 +477,9 @@ class AIService:
                 )
 
                 self.logger.info(
-                    f"Восстановление анализа: {
-                        verification['success_rate']:.1%} успешно")
+                    f"Восстановление анализа: "
+                    f"{verification['success_rate']:.1%} успешно"
+                )
 
                 return restored_analysis
 
@@ -474,12 +487,15 @@ class AIService:
 
         except Exception as e:
             self.logger.error(f"Ошибка при анализе тем: {e}")
-            return ("Произошла ошибка при анализе "
-                    "тем обсуждения. Пожалуйста, попробуйте позже.")
+            return (
+                "Произошла ошибка при анализе "
+                "тем обсуждения. Пожалуйста, попробуйте позже."
+            )
 
     async def export_chat_data(
             self, messages, format_type="text", return_raw=False):
-        """Экспорт данных чата в различных форматах (как в ml.py)
+        """
+        Экспорт данных чата в различных форматах (как в ml.py)
 
         Args:
             messages: Список сообщений
@@ -545,44 +561,50 @@ class AIService:
                     export_data,
                     ensure_ascii=False,
                     indent=2,
-                    cls=DateTimeEncoder)
+                    cls=DateTimeEncoder
+                )
 
                 if return_raw:
                     return json_output
                 else:
                     # Создаем красивое форматирование для просмотра в Telegram
-                    preview = f"📊 Экспорт в JSON\n"
+                    preview = "📊 Экспорт в JSON\n"
                     preview += f"Сообщений: {len(cleaned_messages)}\n"
                     preview += f"Размер: {len(json_output) / 1024:.1f} KB\n"
 
                     # Добавляем информацию об очистке
                     stats = export_data['cleaning_statistics']
-                    preview += f"Сущностей очищено: {
-                        stats['total_entities']}\n"
+                    preview += f"Сущностей очищено: {stats['total_entities']}\n"
                     preview += f"Групп сущностей: {stats['total_groups']}\n"
 
-                    preview += f"\nПример первого сообщения:\n"
+                    preview += "\nПример первого сообщения:\n"
                     if cleaned_messages:
                         first_msg = cleaned_messages[0]
                         # Ограничиваем preview для Telegram
                         preview_msg = {
                             'from': first_msg.get('from', {}),
-                            'text': (first_msg.get('text', '')[:100] + '...'
-                                     if len(first_msg.get('text', '')) > 100
-                                     else first_msg.get('text', '')),
+                            'text': (
+                                first_msg.get('text', '')[:100] + '...'
+                                if len(first_msg.get('text', '')) > 100
+                                else first_msg.get('text', '')
+                            ),
                             'date': first_msg.get('date', ''),
                             'cleaning_info': {
-                                'entities_count':
-                                len(first_msg.get('cleaning_info',
-                                                  {}).get('mapping', {})),
-                                'groups':
-                                first_msg.get('cleaning_info',
-                                              {}).get('ner_groups', [])[:3]
+                                'entities_count': len(
+                                    first_msg.get(
+                                        'cleaning_info', {}
+                                    ).get('mapping', {})
+                                ),
+                                'groups': first_msg.get(
+                                    'cleaning_info', {}
+                                ).get('ner_groups', [])[:3]
                             }
                         }
-                        preview += json.dumps(preview_msg,
-                                              ensure_ascii=False,
-                                              indent=2)[:400] + "..."
+                        preview += json.dumps(
+                            preview_msg,
+                            ensure_ascii=False,
+                            indent=2
+                        )[:400] + "..."
                     return preview
 
             elif format_type == "text":
@@ -594,14 +616,14 @@ class AIService:
 
                 # Восстанавливаем при экспорте
                 text_output = []
-                text_output.append(f"ЭКСПОРТ ЧАТА")
+                text_output.append("ЭКСПОРТ ЧАТА")
                 text_output.append(
-                    f"Дата: {
-                        datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+                    f"Дата: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                )
                 text_output.append(f"Количество сообщений: {len(messages)}")
                 text_output.append(f"Сущностей очищено: {len(all_mapping)}")
                 text_output.append(f"Групп сущностей: {len(all_ner_groups)}")
-                text_output.append(f"=" * 50)
+                text_output.append("=" * 50)
                 text_output.append("")
 
                 for i, (msg, cleaned_msg) in enumerate(
@@ -621,7 +643,8 @@ class AIService:
 
                     # Восстанавливаем сообщение
                     restored_msg = self.data_cleaner.restore_text(
-                        cleaned_msg, all_mapping, all_ner_groups)
+                        cleaned_msg, all_mapping, all_ner_groups
+                    )
 
                     text_output.append(f"[{i:03d}] {date_str}")
                     text_output.append(f"От: {sender}")
@@ -637,11 +660,11 @@ class AIService:
                     return full_text
                 else:
                     # Превью для Telegram
-                    preview = f"📝 Экспорт в текстовом формате\n"
+                    preview = "📝 Экспорт в текстовом формате\n"
                     preview += f"Сообщений: {len(messages)}\n"
                     preview += f"Сущностей очищено: {len(all_mapping)}\n"
                     preview += f"Размер: {len(full_text) / 1024:.1f} KB\n"
-                    preview += f"\nПример:\n"
+                    preview += "\nПример:\n"
                     lines = full_text.split('\n')
                     preview += "\n".join(lines[:10]) + "\n..."
                     return preview
@@ -650,21 +673,22 @@ class AIService:
                 # Создаем краткое резюме с HTML форматированием
                 system_prompt = """Создай краткое резюме на русском языке.
 
-            Используй ТОЛЬКО эти HTML теги без вложенности:
-            - <b> для выделения
-            - <i> для курсива
-            - • для списков
+Используй ТОЛЬКО эти HTML теги без вложенности:
+- <b> для выделения
+- <i> для курсива
+- • для списков
 
-            НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
+НЕ экранируй теги как &lt;b&gt; - пиши просто <b>"""
 
                 formatted_messages, \
                     all_mapping, \
                     all_ner_groups = await \
                     self.process_messages_with_cleaning(messages)
 
-                user_prompt = (f"Создай краткое резюме"
-                               " для этих сообщений:\n\n") + \
-                    "\n\n".join(formatted_messages)
+                user_prompt = (
+                    f"Создай краткое резюме"
+                    " для этих сообщений:\n\n"
+                ) + "\n\n".join(formatted_messages)
 
                 api_messages = [
                     {"role": "system", "content": system_prompt},
@@ -680,45 +704,47 @@ class AIService:
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
                     restored_summary = self.data_cleaner.restore_text(
-                        cleaned_summary, all_mapping, all_ner_groups)
+                        cleaned_summary, all_mapping, all_ner_groups
+                    )
                 else:
                     restored_summary = cleaned_summary
 
                 # Удаляем все HTML-теги из финального текста
-                import re
                 text_without_tags = re.sub(r'<[^>]+>', '', restored_summary)
 
                 # Также заменяем HTML-сущности
                 text_without_tags = text_without_tags.replace(
-                    '&lt;',
-                    '<').replace(
-                    '&gt;',
-                    '>').replace(
-                    '&amp;',
-                    '&')
+                    '&lt;', '<'
+                ).replace(
+                    '&gt;', '>'
+                ).replace(
+                    '&amp;', '&'
+                )
                 text_without_tags = text_without_tags.replace(
-                    '&quot;', '"').replace('&#39;', "'")
+                    '&quot;', '"'
+                ).replace(
+                    '&#39;', "'"
+                )
 
                 # Убираем лишние пробелы
                 text_without_tags = re.sub(
-                    r'\s+', ' ', text_without_tags).strip()
+                    r'\s+', ' ', text_without_tags
+                ).strip()
 
                 if return_raw:
                     return text_without_tags
                 else:
                     # Для preview также показываем текст без HTML
                     tmp = messages[0].get('from', {}).get('id') \
-                          if messages else 'N/A'
-                    preview = f"📋 Резюме чата\n\n"
-                    preview += f"• Сообщений проанализировано: {
-                        len(messages)}\n"
-                    preview += f"• Размер: {
-                        len(text_without_tags) / 1024:.1f} KB\n"
-                    preview += \
-                        (f"• Чат ID: <code>"
-                            f"{tmp}</code>\n\n")
-                    preview += (f"<b>Превью резюме:</b>"
-                                f"\n{text_without_tags[:150]}...")
+                        if messages else 'N/A'
+                    preview = "📋 Резюме чата\n\n"
+                    preview += f"• Сообщений проанализировано: {len(messages)}\n"
+                    preview += f"• Размер: {len(text_without_tags) / 1024:.1f} KB\n"
+                    preview += f"• Чат ID: <code>{tmp}</code>\n\n"
+                    preview += (
+                        f"<b>Превью резюме:</b>"
+                        f"\n{text_without_tags[:150]}..."
+                    )
 
                     return preview
             else:
@@ -727,5 +753,6 @@ class AIService:
         except Exception as e:
             logging.error(
                 f"Ошибка при экспорте данных чата: {e}",
-                exc_info=True)
+                exc_info=True
+            )
             return f"Произошла ошибка при экспорте данных: {str(e)[:200]}"

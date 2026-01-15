@@ -248,21 +248,28 @@ class DataCleaner:
         """
         self.logger.info(f"Начинаю очистку текста (длина: {len(text)})")
 
+        # Инициализируем переменные со значениями по умолчанию
+        ner_text = text
+        ner_mapping = {}
+        ner_groups = set()
+        
         # Шаг 1: Очистка с помощью NER (если доступно)
         if TRANSFORMERS_AVAILABLE:
-            ner_text,
-            ner_mapping,
-            ner_groups = await self.clean_text_with_ner(text)
+            try:
+                ner_text, ner_mapping, ner_groups = await self.clean_text_with_ner(text)
+                self.logger.info(f"NER обработка завершена: {len(ner_mapping)} сущностей")
+            except Exception as e:
+                self.logger.error(f"Ошибка при NER обработке: {e}")
+                # В случае ошибки используем исходный текст и пустые маппинги
+                ner_text = text
+                ner_mapping = {}
+                ner_groups = set()
         else:
-            ner_text = text
-            ner_mapping = {}
-            ner_groups = set()
             self.logger.info(
                 "NER обработка пропущена (transformers не установлен)")
 
         # Шаг 2: Очистка с помощью Hyperscan
-        final_text, hyperscan_mapping = self.clean_text_with_hyperscan(
-            ner_text)
+        final_text, hyperscan_mapping = self.clean_text_with_hyperscan(ner_text)
 
         # Объединяем маппинги
         total_mapping = {**ner_mapping, **hyperscan_mapping}

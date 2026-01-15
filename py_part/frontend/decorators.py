@@ -9,11 +9,14 @@ from config import ALLOWED_USERS, ALLOWED_CHATS
 def access_required(func):
     """
     Декоратор для проверки доступа к командам бота.
-    Если настроены ALLOWED_USERS или ALLOWED_CHATS, проверяет доступ пользователя.
+    Если настроены ALLOWED_USERS или
+    ALLOWED_CHATS, проверяет доступ пользователя.
     """
     @wraps(func)
     async def wrapper(
-            update: Update, context: ContextTypes.DEFAULT_TYPE, *args, **kwargs):
+            update: Update,
+            context: ContextTypes.DEFAULT_TYPE,
+            *args, **kwargs):
         user = update.effective_user
         chat = update.effective_chat
 
@@ -34,7 +37,8 @@ def access_required(func):
                     user.id}, chat_id={
                     chat.id}")
             await update.message.reply_text(
-                "У вас нет доступа к этой команде. Обратитесь к администратору бота."
+                "У вас нет доступа к этой команде."
+                " Обратитесь к администратору бота."
             )
             return None
 

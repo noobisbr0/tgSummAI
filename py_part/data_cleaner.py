@@ -87,7 +87,8 @@ class DataCleaner:
             try:
                 chunks = semchunk.chunk(text, self.chunk_size, self.overlap)
                 self.logger.debug(
-                    f"Текст разделен на {len(chunks)} чанков с помощью semchunk")
+                    f"Текст разделен на {len(chunks)}"
+                    " чанков с помощью semchunk")
                 return chunks
             except Exception as e:
                 self.logger.error(f"Ошибка semchunk: {e}")
@@ -148,7 +149,8 @@ class DataCleaner:
 
                 try:
                     # Анонимизируем чанк
-                    anonymized_chunk, chunk_mapping, chunk_groups = await self.ner_anonymizer.anonymize_text(chunk)
+                    anonymized_chunk, chunk_mapping, chunk_groups = \
+                        await self.ner_anonymizer.anonymize_text(chunk)
                     cleaned_chunks.append(anonymized_chunk)
 
                     # Объединяем маппинги
@@ -158,7 +160,8 @@ class DataCleaner:
                     total_groups.update(chunk_groups)
 
                     self.logger.debug(
-                        f"Чанк {i+1}/{len(chunks)} обработан: {len(chunk_mapping)} сущностей")
+                        f"Чанк {i+1}/{len(chunks)} обработан:"
+                        f" {len(chunk_mapping)} сущностей")
 
                 except Exception as e:
                     self.logger.warning(f"Ошибка при обработке чанка {i}: {e}")
@@ -169,7 +172,8 @@ class DataCleaner:
             cleaned_text = ' '.join(cleaned_chunks)
 
             self.logger.info(
-                f"NER обработка завершена: {len(total_mapping)} сущностей, {len(total_groups)} групп")
+                f"NER обработка завершена: "
+                f"{len(total_mapping)} сущностей, {len(total_groups)} групп")
 
             return cleaned_text, total_mapping, total_groups
 
@@ -223,7 +227,8 @@ class DataCleaner:
                             original_word, processed_word, 1)
 
             self.logger.info(
-                f"Hyperscan обработка завершена: {len(hyperscan_mapping)} сущностей")
+                f"Hyperscan обработка завершена: {len(hyperscan_mapping)}"
+                " сущностей")
 
             return cleaned_text, hyperscan_mapping
 
@@ -245,7 +250,9 @@ class DataCleaner:
 
         # Шаг 1: Очистка с помощью NER (если доступно)
         if TRANSFORMERS_AVAILABLE:
-            ner_text, ner_mapping, ner_groups = await self.clean_text_with_ner(text)
+            ner_text,
+            ner_mapping,
+            ner_groups = await self.clean_text_with_ner(text)
         else:
             ner_text = text
             ner_mapping = {}
@@ -406,7 +413,9 @@ class DataCleaner:
                 words_in_original = original_word.split()
                 if len(words_in_original) > 1:
                     # Если исходное слово состоит из нескольких слов
-                    all_found = all(any(word_part in restored_text for word_part in w.split())
+                    all_found = all(any(word_part in
+                                        restored_text for
+                                        word_part in w.split())
                                     for w in words_in_original)
                     if all_found:
                         found = True
@@ -443,8 +452,12 @@ class DataCleaner:
                         "original_char": original_text[i],
                         "restored_char": restored_text[i],
                         "context": {
-                            "original_context": original_text[max(0, i-10):min(len(original_text), i+10)],
-                            "restored_context": restored_text[max(0, i-10):min(len(restored_text), i+10)]
+                            "original_context":
+                            (original_text[max(0, i-10):
+                                           min(len(original_text), i+10)]),
+                            "restored_context":
+                            (restored_text[max(0, i-10):
+                                           min(len(restored_text), i+10)])
                         }
                     }
                     break

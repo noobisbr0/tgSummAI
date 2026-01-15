@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 import os
 import logging
 import traceback
@@ -19,7 +18,8 @@ def clean_chats_data_directory():
 
     if not os.path.exists(absolute_path):
         print(
-            f"⚠️  Директория {absolute_path} не существует. Будет создана автоматически.")
+            f"⚠️  Директория {absolute_path} не "
+            "существует. Будет создана автоматически.")
         return True
 
     try:
@@ -77,7 +77,8 @@ def clean_chats_data_directory():
                         print(f"  ↳ Удалена пустая директория: {dir_path}")
                 except Exception as e:
                     print(
-                        f"  ⚠️  Ошибка при удалении директории {dir_path}: {e}")
+                        f"  ⚠️  Ошибка при удалении директории {dir_path}:"
+                        f" {e}")
 
         # Статистика
         print(f"\n📊 Статистика очистки:")
@@ -89,13 +90,15 @@ def clean_chats_data_directory():
             print(f"✅ Директория {absolute_path} успешно очищена!")
         else:
             print(
-                f"⚠️  Директория {absolute_path} очищена с ошибками ({error_count} ошибок)")
+                f"⚠️  Директория {absolute_path} "
+                f"очищена с ошибками ({error_count} ошибок)")
 
         return True
 
     except Exception as e:
         print(
-            f"❌ Критическая ошибка при очистке директории {absolute_path}: {e}")
+            "❌ Критическая ошибка при "
+            f"очистке директории {absolute_path}: {e}")
         traceback.print_exc()
         return False
 
@@ -113,7 +116,8 @@ def ask_confirmation():
 
     while True:
         response = input(
-            "\nВы уверены, что хотите очистить историю сообщений? (да/нет): ").strip().lower()
+            "\nВы уверены, что хотите"
+            " очистить историю сообщений? (да/нет): ").strip().lower()
 
         if response in ['да', 'д', 'yes', 'y']:
             return True
@@ -173,7 +177,8 @@ if __name__ == "__main__":
         print("="*60)
         print("🚀 ЗАПУСК AI SUMMARY BOT")
         print("="*60)
-        print("----- для очистки директорий с сообщениями используйте флаг --clean -----")
+        print("----- для очистки директорий"
+              " с сообщениями используйте флаг --clean -----")
         # Параметр для автоматической очистки
         if len(sys.argv) > 1 and sys.argv[1] == "--clean":
             print("\n🔧 Режим очистки включен")
@@ -199,12 +204,16 @@ if __name__ == "__main__":
         # Показываем справку по параметрам
         if len(sys.argv) > 1 and sys.argv[1] in ["--help", "-h"]:
             print("\n📖 Использование:")
-            print("  python run.py                    - Запуск бота без очистки")
-            print("  python run.py --clean           - Очистка истории и запуск бота")
+            print("  python run.py       "
+                  "             - Запуск бота без очистки")
+            print("  python run.py --clean        "
+                  "   - Очистка истории и запуск бота")
             print("  python run.py --help или -h     - Показать эту справку")
             print("\n⚙️  Дополнительные команды:")
-            print("  /clear_history confirm          - Очистить историю текущего чата")
-            print("  /stats                          - Показать статистику сообщений")
+            print("  /clear_history confirm        "
+                  "  - Очистить историю текущего чата")
+            print("  /stats                    "
+                  "      - Показать статистику сообщений")
             print("\n💾 Сообщения сохраняются в: chats_data/")
             sys.exit(0)
 

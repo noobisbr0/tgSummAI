@@ -59,7 +59,8 @@ async def test_restoration_basic():
     """Базовый тест восстановления данных"""
 
     # Тестовый текст
-    example_text = """В городе москва, на улице ленина, 15, находится офис компании 'рога и копыта'.
+    example_text = """В городе москва, на улице ленина, 15,
+      находится офис компании 'рога и копыта'.
     директором этой организации является иванов иван иванович."""
 
     print("=" * 60)
@@ -119,10 +120,12 @@ async def test_restoration_basic():
             print(f"\nДоступные функции:")
             print(
                 f"  Transformers NER: {
-                    '✅' if cleaner.features_available.get('transformers') else '❌'}")
+                    '✅' if cleaner.features_available.get('transformers')
+                    else '❌'}")
             print(
                 f"  Hyperscan: {
-                    '✅' if cleaner.features_available.get('hyperscan') else '❌'}")
+                    '✅' if cleaner.features_available.get('hyperscan')
+                    else '❌'}")
 
         return False
 
@@ -188,8 +191,10 @@ async def main():
         else:
             print("\n⚠️ ОСНОВНОЙ ТЕСТ НЕ ПРОЙДЕН ПОЛНОСТЬЮ")
             print("\nРекомендации:")
-            print("1. Установите зависимости: pip install transformers torch semchunk")
-            print("2. Установите hyperscan: sudo apt-get install libhyperscan-dev")
+            print("1. Установите зависимости: "
+                  "pip install transformers torch semchunk")
+            print("2. Установите hyperscan: "
+                  "sudo apt-get install libhyperscan-dev")
             print("3. Соберите модуль: python cpp_module/build.py")
     except Exception as e:
         print(f"\n❌ ОШИБКА ПРИ ВЫПОЛНЕНИИ ТЕСТА: {e}")

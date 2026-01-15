@@ -67,7 +67,9 @@ class UserDataManager:
         user_id_str = str(user_id)
 
         # Проверяем, не изменился ли chat_id
-        if user_id_str in self.user_data and self.user_data[user_id_str] != chat_id:
+        if (user_id_str
+            in self.user_data) and (self.user_data[user_id_str]
+                                    != chat_id):
             logger.info(
                 f"Обновлен chat_id для пользователя {user_id}: {
                     self.user_data[user_id_str]} -> {chat_id}")
@@ -128,5 +130,6 @@ class UserDataManager:
         return {
             "total_users": len(self.user_data),
             "data_file": str(self.data_file),
-            "file_size": self.data_file.stat().st_size if self.data_file.exists() else 0
+            "file_size": self.data_file.stat().st_size
+            if self.data_file.exists() else 0
         }

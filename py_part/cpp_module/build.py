@@ -63,7 +63,8 @@ def main():
         print("\n❌ Build failed!")
         print("\nMake sure you have:")
         print("1. Hyperscan installed (sudo apt-get install libhyperscan-dev)")
-        print("2. Python development headers (sudo apt-get install python3-dev)")
+        print("2. Python development headers "
+              "(sudo apt-get install python3-dev)")
         print("3. C++ compiler (sudo apt-get install g++)")
         return 1
 

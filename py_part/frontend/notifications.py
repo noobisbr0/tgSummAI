@@ -19,15 +19,19 @@ class NotificationManager:
 
     @staticmethod
     async def notify_admin(
-            message, subject="Уведомление от AI Summary Bot", level="ERROR", include_traceback=True):
+            message, subject="Уведомление от AI Summary Bot",
+            level="ERROR",
+            include_traceback=True):
         """
         Отправка уведомления администратору через Telegram
 
         Args:
             message (str): Текст уведомления
             subject (str): Тема уведомления
-            level (str): Уровень важности (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-            include_traceback (bool): Включать ли трассировку стека в уведомление
+            level (str): Уровень важности
+            (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+            include_traceback (bool):
+            Включать ли трассировку стека в уведомление
 
         Returns:
             bool: Успешность отправки уведомления
@@ -41,9 +45,11 @@ class NotificationManager:
             return False
 
         # Проверка уровня уведомления
-        config_level = NOTIFICATION_LEVEL.upper() if NOTIFICATION_LEVEL else "ERROR"
+        config_level = NOTIFICATION_LEVEL.upper() \
+            if NOTIFICATION_LEVEL else "ERROR"
         if NotificationManager.LEVELS.get(
-                level.upper(), 0) < NotificationManager.LEVELS.get(config_level, 0):
+                level.upper(), 0) < \
+                NotificationManager.LEVELS.get(config_level, 0):
             return True  # Уровень уведомления ниже настроенного, не отправляем
 
         # Добавление трассировки стека, если требуется
@@ -54,7 +60,9 @@ class NotificationManager:
                 full_message += f"\n\nТрассировка стека:\n{stack_trace}"
 
         # Отправка уведомления через Telegram
-        telegram_sent = await NotificationManager._send_telegram_notification(full_message, level, subject)
+        telegram_sent = \
+            await NotificationManager._send_telegram_notification
+        (full_message, level, subject)
 
         return telegram_sent
 
@@ -63,7 +71,8 @@ class NotificationManager:
                           level="ERROR", include_traceback=True):
         """
         Синхронная версия метода отправки уведомлений администратору
-        Используется для отправки уведомлений из планировщика и других синхронных контекстов
+        Используется для отправки уведомлений
+          из планировщика и других синхронных контекстов
         """
         # Проверка наличия настроек администратора
         if not ADMIN_CHAT_ID:
@@ -74,9 +83,11 @@ class NotificationManager:
             return False
 
         # Проверка уровня уведомления
-        config_level = NOTIFICATION_LEVEL.upper() if NOTIFICATION_LEVEL else "ERROR"
+        config_level = NOTIFICATION_LEVEL.upper() \
+            if NOTIFICATION_LEVEL else "ERROR"
         if NotificationManager.LEVELS.get(
-                level.upper(), 0) < NotificationManager.LEVELS.get(config_level, 0):
+                level.upper(), 0) < \
+                NotificationManager.LEVELS.get(config_level, 0):
             return True  # Уровень уведомления ниже настроенного, не отправляем
 
         # Добавление трассировки стека, если требуется

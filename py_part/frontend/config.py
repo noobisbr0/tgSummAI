@@ -80,19 +80,22 @@ def load_config():
         print(f"✅ TELEGRAM_TOKEN загружен (длина: {len(TELEGRAM_TOKEN)})")
 
     if not OPENROUTER_API_KEY:
-        print("⚠️  ПРЕДУПРЕЖДЕНИЕ: OPENROUTER_API_KEY не задан. AI функции недоступны")
+        print("⚠️  ПРЕДУПРЕЖДЕНИЕ: "
+              "OPENROUTER_API_KEY не задан. AI функции недоступны")
     else:
         print(f"✅ OPENROUTER_API_KEY загружен")
 
     # Преобразование строк в списки
     if ALLOWED_USERS:
-        ALLOWED_USERS = [int(user_id.strip()) for user_id in ALLOWED_USERS.split(
+        ALLOWED_USERS = [int(user_id.strip())
+                         for user_id in ALLOWED_USERS.split(
             ",") if user_id.strip().isdigit()]
     else:
         ALLOWED_USERS = []
 
     if ALLOWED_CHATS:
-        ALLOWED_CHATS = [int(chat_id.strip()) for chat_id in ALLOWED_CHATS.split(
+        ALLOWED_CHATS = [int(chat_id.strip())
+                         for chat_id in ALLOWED_CHATS.split(
             ",") if chat_id.strip().lstrip('-').isdigit()]
     else:
         ALLOWED_CHATS = []

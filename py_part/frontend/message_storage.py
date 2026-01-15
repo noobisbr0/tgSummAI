@@ -162,8 +162,8 @@ class MessageStorage:
         ]
 
         logger.debug(
-            f"Получено {
-                len(recent_messages)} сообщений за последние 24 часа из чата {chat_id}")
+            f"Получено {len(recent_messages)} сообщений"
+            f" за последние 24 часа из чата {chat_id}")
         return recent_messages
 
     def clear_chat_history(self, chat_id: int) -> bool:
@@ -246,7 +246,9 @@ class MessageStorage:
             total_messages += message_count
             chat_stats[chat_id] = {
                 'message_count': message_count,
-                'file_size': os.path.getsize(self._get_chat_file_path(chat_id)) if self._get_chat_file_path(chat_id).exists() else 0
+                'file_size': os.path.getsize(self._get_chat_file_path(chat_id))
+                if self._get_chat_file_path(chat_id).exists()
+                else 0
             }
 
         return {

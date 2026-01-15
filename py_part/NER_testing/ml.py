@@ -3,8 +3,10 @@ from transformers import pipeline
 import time
 import hashlib
 
-tokenizer = AutoTokenizer.from_pretrained("stepanom/XLMRoberta-base-amazon-massive-NER")
-model = AutoModelForTokenClassification.from_pretrained("stepanom/XLMRoberta-base-amazon-massive-NER")
+tokenizer = AutoTokenizer.from_pretrained(
+    "stepanom/XLMRoberta-base-amazon-massive-NER")
+model = AutoModelForTokenClassification.from_pretrained(
+    "stepanom/XLMRoberta-base-amazon-massive-NER")
 
 data_dict = dict()
 data_groups = set()
@@ -34,37 +36,47 @@ for k in ner_results:
     hash_input = original_word
     hash_object = hashlib.blake2b(hash_input.encode())
     seven_digit_hash = hash_object.hexdigest()[:7]
-    
+
     # Формируем замену: название_группы_7значныйхеш
     replacement = k['entity_group'] + '_' + seven_digit_hash
     data_groups.add(k['entity_group'])
     data_dict[seven_digit_hash] = original_word
 
-    print(f"Заменяем: '{original_word}' -> '{replacement}' (позиции {k['start']}:{k['end']})")
+    print(
+        f"Заменяем: '{original_word}' -> '{replacement}' (позиции {k['start']}:{k['end']})")
 
     # Определяем точные границы для замены
     start_pos = k['start'] + offset
     end_pos = k['end'] + offset
-    
+
     # Проверяем, что мы заменяем именно то, что ожидаем
     expected_text = ans[start_pos:end_pos]
     if expected_text != original_word:
-        print(f"  ВНИМАНИЕ: ожидали '{original_word}', но в тексте '{expected_text}'")
+        print(
+            f"  ВНИМАНИЕ: ожидали '{original_word}', но в тексте '{expected_text}'")
         # Пытаемся найти правильную позицию
         if original_word in ans[start_pos:start_pos + len(original_word) + 5]:
             # Ищем точное совпадение рядом
-            found_pos = ans.find(original_word, start_pos, start_pos + len(original_word) + 5)
+            found_pos = ans.find(
+                original_word,
+                start_pos,
+                start_pos +
+                len(original_word) +
+                5)
             if found_pos != -1:
                 start_pos = found_pos
                 end_pos = found_pos + len(original_word)
-                print(f"  Найдено точное совпадение на позициях {found_pos}:{end_pos}")
+                print(
+                    f"  Найдено точное совпадение на позициях {found_pos}:{end_pos}")
 
     # Выполняем замену
     if start_pos < len(ans) and end_pos <= len(ans):
         ans = ans[:start_pos] + replacement + ans[end_pos:]
         offset += len(replacement) - (end_pos - start_pos)
     else:
-        print(f"Ошибка: позиции {start_pos}:{end_pos} выходят за границы текста длиной {len(ans)}")
+        print(
+            f"Ошибка: позиции {start_pos}:{end_pos} выходят за границы текста длиной {
+                len(ans)}")
 
 print("\nСловарь для восстановления:")
 for hash_key, word in data_dict.items():
@@ -73,20 +85,22 @@ for hash_key, word in data_dict.items():
 print("\nТекст с заменами:")
 print(ans)
 
+
 def restore_entities_comprehensive(text, data_dict, data_groups):
     """
     Комплексное восстановление сущностей
     """
     restored_text = text
-    
+
     # Ищем все возможные замены
     for hash_key, original_word in data_dict.items():
         for group in data_groups:
             replacement = group + '_' + hash_key
             # Заменяем все вхождения
             restored_text = restored_text.replace(replacement, original_word)
-    
+
     return restored_text
+
 
 # Тестируем восстановление
 print("\n" + "="*50)
@@ -124,5 +138,7 @@ else:
             print(f"  Различие на позиции {i}: '{orig_char}' != '{rest_char}'")
             break
     if len(example) != len(restored_text):
-        print(f"  Разная длина: исходный {len(example)}, восстановленный {len(restored_text)}")
-
+        print(
+            f"  Разная длина: исходный {
+                len(example)}, восстановленный {
+                len(restored_text)}")

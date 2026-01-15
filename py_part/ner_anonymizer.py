@@ -18,6 +18,7 @@ except ImportError:
 
 class AsyncNERAnonymizer:
     """Асинхронный NER-анонимизатор текста"""
+
     def __init__(
         self,
         model_name: str = "stepanom/XLMRoberta-base-amazon-massive-NER",

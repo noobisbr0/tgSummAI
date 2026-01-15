@@ -116,7 +116,8 @@ class DataCleaner:
             f"Текст разделен на {len(chunks)} чанков (fallback метод)")
         return chunks
 
-    async def clean_text_with_ner(self, text: str) -> Tuple[str, Dict[str, str], set]:
+    async def clean_text_with_ner(
+            self, text: str) -> Tuple[str, Dict[str, str], set]:
         """
         Очистка текста с помощью NER анонимизатора
 
@@ -176,7 +177,8 @@ class DataCleaner:
             self.logger.error(f"Ошибка при NER очистке текста: {e}")
             return text, {}, set()
 
-    def clean_text_with_hyperscan(self, text: str) -> Tuple[str, Dict[str, str]]:
+    def clean_text_with_hyperscan(
+            self, text: str) -> Tuple[str, Dict[str, str]]:
         """
         Очистка текста с помощью Hyperscan
 
@@ -215,7 +217,8 @@ class DataCleaner:
                         hyperscan_mapping[hash_part] = original_word
 
                         # Заменяем в тексте
-                        # Используем замену только первого вхождения, чтобы не сбить позиции
+                        # Используем замену только первого вхождения, чтобы не
+                        # сбить позиции
                         cleaned_text = cleaned_text.replace(
                             original_word, processed_word, 1)
 
@@ -274,7 +277,8 @@ class DataCleaner:
         }
 
     @staticmethod
-    def restore_text(cleaned_text: str, mapping: Dict[str, str], ner_groups: List[str]) -> str:
+    def restore_text(cleaned_text: str,
+                     mapping: Dict[str, str], ner_groups: List[str]) -> str:
         """
         Восстановление очищенного текста (улучшенная версия)
 
@@ -364,7 +368,8 @@ class DataCleaner:
         return restored_text
 
     @staticmethod
-    def verify_restoration(original_text: str, restored_text: str, mapping: Dict[str, str]) -> Dict[str, Any]:
+    def verify_restoration(original_text: str, restored_text: str,
+                           mapping: Dict[str, str]) -> Dict[str, Any]:
         """
         Проверка восстановления (улучшенная версия)
 

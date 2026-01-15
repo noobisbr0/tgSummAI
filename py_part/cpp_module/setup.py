@@ -5,6 +5,8 @@ import sys
 import subprocess
 
 # Проверяем, установлен ли hyperscan
+
+
 def check_hyperscan():
     try:
         # Пытаемся скомпилировать простую программу для проверки
@@ -12,25 +14,27 @@ def check_hyperscan():
         #include <hs/hs.h>
         int main() { return 0; }
         """
-        
+
         with open('test_hs.c', 'w') as f:
             f.write(test_code)
-        
+
         result = subprocess.run(
             ['gcc', '-o', 'test_hs', 'test_hs.c', '-lhs'],
             capture_output=True
         )
-        
+
         # Очищаем
         for f in ['test_hs.c', 'test_hs']:
             if os.path.exists(f):
                 os.remove(f)
-        
+
         return result.returncode == 0
-    except:
+    except BaseException:
         return False
 
 # Пытаемся найти заголовочные файлы и библиотеки hyperscan
+
+
 def find_hyperscan():
     possible_paths = [
         '/usr/include',
@@ -39,13 +43,14 @@ def find_hyperscan():
         '/usr/local/include/hs',
         '/opt/homebrew/include',  # macOS
     ]
-    
+
     for path in possible_paths:
         hs_h_path = os.path.join(path, 'hs', 'hs.h')
         if os.path.exists(hs_h_path):
             return path
-    
+
     return None
+
 
 if not check_hyperscan():
     print("⚠️  Hyperscan not found. Please install hyperscan first:")

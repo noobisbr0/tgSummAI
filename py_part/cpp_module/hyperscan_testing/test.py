@@ -7,7 +7,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 try:
     from cpp_module import hyperscan_module
-    
+
     # Пример данных для обработки
     words = [
         "12345",
@@ -32,12 +32,12 @@ try:
     print("\nРезультаты:")
     for i, (word, result) in enumerate(zip(words, results)):
         print(f"{i+1:2}. '{word}' -> '{result}'")
-        
+
 except ImportError as e:
     print(f"❌ Cannot import hyperscan_module: {e}")
     print("\nTry building it first:")
     print("  python build.py")
-    
+
     # Try to build automatically
     print("\nTrying to build automatically...")
     import build

@@ -1,27 +1,24 @@
+# Compiled object files
 *.so
 *.o
-py_part/bin
-py_part/lib
-py_part/include
-py_part/share
-py_part/__pycache__
-py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
-py_part/lib64
-.repomixignore
-repomix-output.xml
-.env
-venv/
-env/
-py_part/telegram-summary-bot/.env
-py_part/telegram-summary-bot/venv/
-py_part/telegram-summary-bot/env/
 
-# Python
-py_part/telegram-summary-bot/__pycache__/
+# Python compiled files
 *.py[cod]
 *$py.class
 *.so
-py_part/telegram-summary-bot/.Python
+
+# Virtual environments
+venv/
+env/
+py_part/telegram-summary-bot/venv/
+py_part/telegram-summary-bot/env/
+
+# Python cache files
+py_part/__pycache__
+py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
+py_part/telegram-summary-bot/__pycache__/
+
+# Python build and distribution files
 py_part/telegram-summary-bot/build/
 py_part/telegram-summary-bot/develop-eggs/
 py_part/telegram-summary-bot/dist/
@@ -38,6 +35,10 @@ py_part/telegram-summary-bot/*.egg-info/
 py_part/telegram-summary-bot/.installed.cfg
 py_part/telegram-summary-bot/*.egg
 
+# Python environment files
+py_part/telegram-summary-bot/.Python
+py_part/telegram-summary-bot/.env
+
 # Logs and databases
 py_part/telegram-summary-bot/logs/
 py_part/telegram-summary-bot/*.log
@@ -46,26 +47,32 @@ py_part/telegram-summary-bot/data/
 # Backups
 py_part/telegram-summary-bot/backups/
 
-# Docker
+# Docker files
 py_part/telegram-summary-bot/.docker/
+py_part/telegram-summary-bot/docker-compose.override.yml
+py_part/telegram-summary-bot/*.dockerfile
+py_part/telegram-summary-bot/docker-compose.prod.yml
 
-# IDE
+# IDE files
 py_part/telegram-summary-bot/.idea/
 py_part/telegram-summary-bot/.vscode/
 py_part/telegram-summary-bot/*.swp
 py_part/telegram-summary-bot/*.swo
 
-# Docker
-py_part/telegram-summary-bot/docker-compose.override.yml
-py_part/telegram-summary-bot/*.dockerfile
-py_part/telegram-summary-bot/docker-compose.prod.yml
-
-# Локальные данные Docker
-py_part/telegram-summary-bot/data/
-py_part/telegram-summary-bot/logs/
-
+# Configuration and other files
 *.conf
 *.json
 *.log
 *.txt
 TODO
+
+# Miscellaneous directories
+py_part/bin
+py_part/lib
+py_part/include
+py_part/share
+py_part/lib64
+
+# Repo mix ignore and output
+.repomixignore
+repomix-output.xml

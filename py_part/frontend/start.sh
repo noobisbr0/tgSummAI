@@ -11,7 +11,6 @@ fi
 # Создание необходимых директорий
 mkdir -p data logs backups
 
-# Запуск Docker Compose
 docker-compose up -d
 
 echo "Бот запущен в фоновом режиме."

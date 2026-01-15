@@ -1,13 +1,13 @@
-#include <iostream>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 #include <hs/hs.h>
+#include <iostream>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <functional>
 #include <iomanip>
 #include <sstream>
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
 
 namespace py = pybind11;
 
@@ -16,11 +16,15 @@ std::string cleanWord(const std::string& word) {
     std::string result = word;
     const std::string punctuation = "!?:;,";
     // удаляем знаки препинания с начала
-    while (!result.empty() && punctuation.find(result[0]) != std::string::npos) {
+    while (!result.empty() &&
+              punctuation.find(result[0])
+              != std::string::npos) {
         result.erase(0, 1);
     }
     // с конца
-    while (!result.empty() && punctuation.find(result.back()) != std::string::npos) {
+    while (!result.empty()
+        && punctuation.find(result.back())
+        != std::string::npos) {
         result.pop_back();
     }
     return result;
@@ -29,13 +33,13 @@ std::string cleanWord(const std::string& word) {
 // структура для хранения информации о совпадении
 struct MatchInfo {
     int pattern_id;
-    unsigned long long from;
-    unsigned long long to;
+    uint64_t from;
+    uint64_t to;
 };
 
 // callback функция для hyperscan
-static int onMatch(unsigned int id, unsigned long long from,
-                   unsigned long long to, unsigned int flags, void* ctx) {
+static int onMatch(unsigned id, unsigned long long from,
+                   unsigned long long to, unsigned flags, void* ctx) {
     std::vector<MatchInfo>* matches = static_cast<std::vector<MatchInfo>*>(ctx);
     matches->push_back({ static_cast<int>(id), from, to });
     return 0;
@@ -66,7 +70,6 @@ std::string getShortHash(const std::string& word) {
 std::vector<std::string> hyperscan_process(
     const int N,
     const std::vector<std::string>& original_words) {
-    
     std::vector<std::string> result;
 
     // Проверка входных данных
@@ -120,9 +123,10 @@ std::vector<std::string> hyperscan_process(
         ids.push_back(static_cast<unsigned int>(i));
     }
 
-    hs_error_t err = hs_compile_multi(pattern_ptrs.data(), flags.data(),
-                                      ids.data(), static_cast<unsigned int>(patterns.size()),
-                                      HS_MODE_BLOCK, nullptr, &database, &compile_err);
+    hs_error_t err = hs_compile_multi(pattern_ptrs.data(),
+        flags.data(),
+        ids.data(), static_cast<unsigned int>(patterns.size()),
+        HS_MODE_BLOCK, nullptr, &database, &compile_err);
 
     if (err != HS_SUCCESS) {
         std::string error_msg = "compile error: ";
@@ -146,31 +150,36 @@ std::vector<std::string> hyperscan_process(
     for (size_t i = 0; i < words.size(); ++i) {
         const auto& word = words[i];
         if (word.empty()) {
-            result.push_back(original_words[i]); // если слово пустое после очистки
+            // если слово пустое после очистки
+            result.push_back(original_words[i]);
             continue;
         }
 
         std::vector<MatchInfo> matches;
-        err = hs_scan(database, word.c_str(), static_cast<unsigned int>(word.length()), 
-                      0, scratch, onMatch, &matches);
+        err = hs_scan(database, word.c_str(),
+                static_cast<unsigned int>(word.length()),
+                0, scratch, onMatch, &matches);
 
         if (err != HS_SUCCESS) {
-            result.push_back(original_words[i]); // при ошибке скана выводим исходное слово
+            // при ошибке скана выводим исходное слово
+            result.push_back(original_words[i]);
             continue;
         }
 
         if (matches.empty()) {
             // если нет совпадений - выводим исходное
             result.push_back(original_words[i]);
-        }
-        else {
+        } else {
             bool matched = false;
             for (const auto& match : matches) {
-                if (match.pattern_id < 0 || static_cast<size_t>(match.pattern_id) >= pattern_names.size()) {
+                if (match.pattern_id < 0 ||
+                    static_cast<size_t>(match.pattern_id)
+                     >= pattern_names.size()) {
                     continue;
                 }
-                
-                std::string pattern_name = pattern_names[match.pattern_id];
+
+                std::string pattern_name =
+                    pattern_names[match.pattern_id];
                 std::string group_name;
 
                 if (pattern_name == "number") {
@@ -180,12 +189,18 @@ std::vector<std::string> hyperscan_process(
                     matched = true;
                 } else if (pattern_name == "dashed_numbers") {
                     // для чисел с тире - группы по количеству тире
-                    int dash_count = static_cast<int>(std::count(word.begin(), word.end(), '-'));
+                    int dash_count =
+                    static_cast<int>(std::count(word.begin(),
+                    word.end(), '-'));
+
                     group_name = "dashed_" + std::to_string(dash_count);
                     matched = true;
                 } else if (pattern_name == "dotted_string") {
                     // для строк с точками - группы по количеству точек
-                    int dot_count = static_cast<int>(std::count(word.begin(), word.end(), '.'));
+                    int dot_count =
+                    static_cast<int>(std::count(word.begin(),
+                    word.end(), '.'));
+
                     group_name = "dotted_" + std::to_string(dot_count);
                     matched = true;
                 } else if (pattern_name == "coordinate") {
@@ -197,7 +212,7 @@ std::vector<std::string> hyperscan_process(
                     group_name = pattern_name;
                     matched = true;
                 }
-                
+
                 if (matched) {
                     // получаем хэш и выводим результат
                     std::string short_hash = getShortHash(word);
@@ -205,7 +220,7 @@ std::vector<std::string> hyperscan_process(
                     break;
                 }
             }
-            
+
             if (!matched) {
                 // если почему-то не нашли группу - выводим само слово
                 result.push_back(original_words[i]);
@@ -226,7 +241,6 @@ std::vector<std::string> hyperscan_process(
 
 PYBIND11_MODULE(hyperscan_module, m) {
     m.doc() = "Hyperscan regular expression matching for Python";
-    
     m.def("hyperscan_process", &hyperscan_process,
           "Scan multiple texts with multiple patterns using Hyperscan\n\n"
           "Args:\n"

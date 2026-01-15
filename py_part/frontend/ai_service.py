@@ -574,7 +574,8 @@ class AIService:
 
                     # Добавляем информацию об очистке
                     stats = export_data['cleaning_statistics']
-                    preview += f"Сущностей очищено: {stats['total_entities']}\n"
+                    preview += (f"Сущностей очищено: "
+                                f"{stats['total_entities']}\n")
                     preview += f"Групп сущностей: {stats['total_groups']}\n"
 
                     preview += "\nПример первого сообщения:\n"
@@ -738,8 +739,10 @@ class AIService:
                     tmp = messages[0].get('from', {}).get('id') \
                         if messages else 'N/A'
                     preview = "📋 Резюме чата\n\n"
-                    preview += f"• Сообщений проанализировано: {len(messages)}\n"
-                    preview += f"• Размер: {len(text_without_tags) / 1024:.1f} KB\n"
+                    preview += (f"• Сообщений проанализировано: "
+                                f"{len(messages)}\n")
+                    preview += (f"• Размер: "
+                                f"{len(text_without_tags) / 1024:.1f} KB\n")
                     preview += f"• Чат ID: <code>{tmp}</code>\n\n"
                     preview += (
                         f"<b>Превью резюме:</b>"

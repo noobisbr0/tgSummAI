@@ -1,3 +1,5 @@
+// unable to fix cpplint warning:
+// no explicitly declared copyright 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <hs/hs.h>
@@ -44,6 +46,9 @@ static int onMatch(unsigned id, unsigned long long from,
     matches->push_back({ static_cast<int>(id), from, to });
     return 0;
 }
+// unable to fix cpplint warning:
+// uint64_t != unsigned long long
+// on linux
 
 // функция для получения хэша (первые 7 цифр)
 std::string getShortHash(const std::string& word) {

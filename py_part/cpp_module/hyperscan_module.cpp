@@ -1,5 +1,5 @@
 // unable to fix cpplint warning:
-// no explicitly declared copyright 
+// no explicitly declared copyright
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <hs/hs.h>

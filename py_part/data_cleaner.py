@@ -160,7 +160,7 @@ class DataCleaner:
                     total_groups.update(chunk_groups)
 
                     self.logger.debug(
-                        f"Чанк {i+1}/{len(chunks)} обработан:"
+                        f"Чанк {i + 1}/{len(chunks)} обработан:"
                         f" {len(chunk_mapping)} сущностей")
 
                 except Exception as e:
@@ -464,11 +464,11 @@ class DataCleaner:
                         "restored_char": restored_text[i],
                         "context": {
                             "original_context":
-                            (original_text[max(0, i-10):
-                                           min(len(original_text), i+10)]),
+                            (original_text[max(0, i - 10):
+                                           min(len(original_text), i + 10)]),
                             "restored_context":
-                            (restored_text[max(0, i-10):
-                                           min(len(restored_text), i+10)])
+                            (restored_text[max(0, i - 10):
+                                           min(len(restored_text), i + 10)])
                         }
                     }
                     break

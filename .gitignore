@@ -28,6 +28,7 @@ py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
 *.log
 *.txt
 *.dockerfile
+fix_pep.py
 TODO
 
 # Miscellaneous directories

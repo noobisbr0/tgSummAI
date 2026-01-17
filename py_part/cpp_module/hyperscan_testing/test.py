@@ -31,7 +31,7 @@ try:
     print(f"Входных слов: {N}")
     print("\nРезультаты:")
     for i, (word, result) in enumerate(zip(words, results)):
-        print(f"{i+1:2}. '{word}' -> '{result}'")
+        print(f"{(i + 1):2}. '{word}' -> '{result}'")
 
 except ImportError as e:
     print(f"❌ Cannot import hyperscan_module: {e}")

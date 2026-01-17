@@ -14,11 +14,11 @@ def cleanup_chats_data():
         print(f"❌ Директория {chats_data_dir} не существует")
         return False
 
-    print("="*60)
+    print("=" * 60)
     print("🧹 ОЧИСТКА ИСТОРИИ СООБЩЕНИЙ")
-    print("="*60)
+    print("=" * 60)
     print(f"Будет очищена директория: {os.path.abspath(chats_data_dir)}")
-    print("="*60)
+    print("=" * 60)
 
     # Подсчет файлов перед очисткой
     all_files = []
@@ -33,7 +33,7 @@ def cleanup_chats_data():
     print(f"📊 Статистика перед очисткой:")
     print(f"  • Файлов: {len(all_files)}")
     print(f"  • Общий размер: {total_size / 1024:.1f} KB")
-    print("="*60)
+    print("=" * 60)
 
     if not all_files:
         print("✅ Директория уже пуста")
@@ -69,7 +69,7 @@ def cleanup_chats_data():
             error_count += 1
             print(f"  ⚠️  Ошибка при очистке {file_path}: {e}")
 
-    print("="*60)
+    print("=" * 60)
     print("📊 РЕЗУЛЬТАТЫ ОЧИСТКИ:")
     print(f"  • Всего файлов: {len(all_files)}")
     print(f"  • Успешно очищено: {cleared_count}")
@@ -90,14 +90,14 @@ def reset_chats_data():
     """
     chats_data_dir = "chats_data"
 
-    print("="*60)
+    print("=" * 60)
     print("⚠️  ПОЛНЫЙ СБРОС ИСТОРИИ СООБЩЕНИЙ")
-    print("="*60)
+    print("=" * 60)
     print(
         f"Директория {chats_data_dir} будет"
         " полностью УДАЛЕНА и создана заново!")
     print("Все данные будут безвозвратно потеряны!")
-    print("="*60)
+    print("=" * 60)
 
     if not os.path.exists(chats_data_dir):
         print("✅ Директория не существует, создаю новую...")
@@ -108,7 +108,7 @@ def reset_chats_data():
     file_count = sum([len(files) for _, _, files in os.walk(chats_data_dir)])
 
     print(f"📊 Будет удалено: {file_count} файлов")
-    print("="*60)
+    print("=" * 60)
 
     # Двойное подтверждение
     response1 = input(
@@ -141,15 +141,15 @@ def reset_chats_data():
 
 
 if __name__ == "__main__":
-    print("="*60)
+    print("=" * 60)
     print("🧹 СКРИПТ ОЧИСТКИ HISTORY")
-    print("="*60)
+    print("=" * 60)
     print("Выберите действие:")
     print("1. Очистить содержимое файлов (безопасно)")
     print("2. Полный сброс директории (опасно!)")
     print("3. Показать статистику")
     print("4. Выход")
-    print("="*60)
+    print("=" * 60)
 
     try:
         choice = input("\nВаш выбор (1-4): ").strip()

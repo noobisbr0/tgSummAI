@@ -96,7 +96,6 @@ class AsyncNERAnonymizer:
             -> Tuple[str, Dict[str, str], Set[str]]:
         """
         Анонимизация текста
-
         Returns:
             tuple: (анонимизированный_текст,
                 словарь_маппинга, группы_сущностей)
@@ -106,16 +105,12 @@ class AsyncNERAnonymizer:
         ner_time = time.perf_counter() - start_time
 
         self.logger.debug(f"NER выполнен за {ner_time:.4f} секунд")
-
-        # Сортируем результаты по позиции start (прямой порядок)
         ner_results = sorted(ner_results, key=lambda x: x['start'])
 
-        data_dict = {}  # {hash: original_word}
-        data_groups = set()  # группы сущностей
-
-        # Первый проход: собираем данные и заменяем в тексте
+        data_dict = {}  # {full_pattern: original_word}
+        data_groups = set()
         result_text = text
-        offset = 0  # Смещение из-за замен
+        offset = 0
 
         for entity in ner_results:
             original_word = entity['word'].strip()
@@ -125,32 +120,13 @@ class AsyncNERAnonymizer:
             hash_digest = self._generate_hash(original_word)
             replacement = f"{entity_group}_{hash_digest}"
 
-            # Сохраняем данные
+            # Сохраняем данные с полным паттерном
             data_groups.add(entity_group)
-            data_dict[hash_digest] = original_word
+            data_dict[replacement] = original_word  # Сохраняем полный паттерн!
 
             # Определяем позиции для замены
             start_pos = entity['start'] + offset
             end_pos = entity['end'] + offset
-
-            # Проверяем, что мы заменяем именно то, что ожидаем
-            expected_text = result_text[start_pos:end_pos]
-            if expected_text != original_word:
-                self.logger.warning(f"Ожидали '{original_word}',"
-                                    f" но в тексте '{expected_text}'")
-                # Пытаемся найти правильную позицию
-                if original_word in \
-                        (result_text
-                         [start_pos:start_pos + len(original_word) + 5]):
-                    # Ищем точное совпадение рядом
-                    found_pos = (result_text.find(original_word,
-                                                  start_pos,
-                                                  start_pos
-                                                  + len(original_word)
-                                                  + 5))
-                    if found_pos != -1:
-                        start_pos = found_pos
-                        end_pos = found_pos + len(original_word)
 
             # Выполняем замену
             if start_pos < len(result_text) and end_pos <= len(result_text):
@@ -158,11 +134,7 @@ class AsyncNERAnonymizer:
                                + replacement
                                + result_text[end_pos:])
                 offset += len(replacement) - (end_pos - start_pos)
-            else:
-                self.logger.error(f"Позиции {start_pos}:{end_pos} выходят"
-                                  " за границы текста длиной "
-                                  "{len(result_text)}")
-
+        
         return result_text, data_dict, data_groups
 
     @staticmethod

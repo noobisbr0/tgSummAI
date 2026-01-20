@@ -88,7 +88,6 @@ class AIService:
     async def process_messages_with_cleaning(self, messages):
         """
         Обработка сообщений с очисткой данных
-
         Args:
             messages: Список сообщений
 
@@ -96,7 +95,7 @@ class AIService:
             tuple: (очищенные_сообщения, общий_маппинг, группы_сущностей)
         """
         formatted_messages = []
-        all_mapping = {}
+        all_mapping = {}  # {full_pattern: original_word}
         all_ner_groups = set()
 
         for msg in messages:
@@ -110,8 +109,7 @@ class AIService:
                 cleaned_text = cleaned_result["cleaned_text"]
 
                 # Сохраняем маппинги для восстановления
-                for hash_key, word in cleaned_result["mapping"].items():
-                    all_mapping[hash_key] = word
+                all_mapping.update(cleaned_result["mapping"])  # Объединяем словари
 
                 all_ner_groups.update(cleaned_result["ner_groups"])
 
@@ -131,9 +129,9 @@ class AIService:
         self.logger.info(
             f"Всего сущностей для восстановления: {len(all_mapping)}"
         )
-        self.logger.info(f"Группы сущностей: {list(all_ner_groups)}")
 
         return formatted_messages, all_mapping, list(all_ner_groups)
+
 
     def _escape_html(self, text: str) -> str:
         """
@@ -356,21 +354,18 @@ class AIService:
 
             # Получаем суммаризацию (на очищенных данных)
             summary = await self._make_openrouter_request(api_messages)
-
-            # Очищаем HTML ответ
             cleaned_summary = self._clean_html_response(summary)
 
-            # Восстанавливаем оригинальные сущности в суммаризации (как в
-            # ml.py)
+            # Восстанавливаем оригинальные сущности в суммаризации
             if all_mapping:
                 restored_summary = self.data_cleaner.restore_text(
-                    cleaned_summary, all_mapping, all_ner_groups
+                    cleaned_summary, all_mapping, all_ner_groups  # all_ner_groups теперь не используется в restore_text
                 )
 
                 # Проверяем восстановление
                 verification = self.data_cleaner.verify_restoration(
-                    cleaned_summary,  # Оригинальная суммаризация (с заменами)
-                    restored_summary,  # Восстановленная суммаризация
+                    cleaned_summary,
+                    restored_summary,
                     all_mapping
                 )
 
@@ -378,14 +373,6 @@ class AIService:
                     f"Восстановление суммаризации: "
                     f"{verification['success_rate']:.1%} успешно"
                 )
-
-                if not verification["perfect_restoration"]:
-                    self.logger.warning(
-                        f"Не все сущности восстановлены: "
-                        f"{verification['failed_entities'][:5]
-                           if verification['failed_entities']
-                           else 'нет'}"
-                    )
 
                 return restored_summary
 

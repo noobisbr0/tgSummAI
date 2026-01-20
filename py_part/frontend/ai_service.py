@@ -109,7 +109,8 @@ class AIService:
                 cleaned_text = cleaned_result["cleaned_text"]
 
                 # Сохраняем маппинги для восстановления
-                all_mapping.update(cleaned_result["mapping"])  # Объединяем словари
+                # Объединяем словари
+                all_mapping.update(cleaned_result["mapping"])
 
                 all_ner_groups.update(cleaned_result["ner_groups"])
 
@@ -131,7 +132,6 @@ class AIService:
         )
 
         return formatted_messages, all_mapping, list(all_ner_groups)
-
 
     def _escape_html(self, text: str) -> str:
         """
@@ -359,7 +359,8 @@ class AIService:
             # Восстанавливаем оригинальные сущности в суммаризации
             if all_mapping:
                 restored_summary = self.data_cleaner.restore_text(
-                    cleaned_summary, all_mapping, all_ner_groups  # all_ner_groups теперь не используется в restore_text
+                    # all_ner_groups теперь не используется в restore_text
+                    cleaned_summary, all_mapping, all_ner_groups
                 )
 
                 # Проверяем восстановление

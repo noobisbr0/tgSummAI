@@ -134,7 +134,7 @@ class AsyncNERAnonymizer:
                                + replacement
                                + result_text[end_pos:])
                 offset += len(replacement) - (end_pos - start_pos)
-        
+
         return result_text, data_dict, data_groups
 
     @staticmethod

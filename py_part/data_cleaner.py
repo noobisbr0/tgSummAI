@@ -97,14 +97,14 @@ class DataCleaner:
 
             # Разделяем текст на чанки с перекрытием
             chunks = chunker(text, overlap=self.overlap)
-            
+
             # Фильтруем пустые чанки
             chunks = [chunk for chunk in chunks if chunk.strip()]
-            
+
             self.logger.debug(
                 f"Текст разделен на {len(chunks)} чанков с помощью semchunk")
             return chunks
-            
+
         except Exception as e:
             self.logger.error(f"Ошибка semchunk: {e}")
             # Используем резервный метод
@@ -113,42 +113,41 @@ class DataCleaner:
     def _simple_split_text(self, text: str) -> List[str]:
         """
         Простое резервное разделение текста на чанки
-        
+
         Args:
             text: Исходный текст
-            
+
         Returns:
             Список чанков
         """
-        
+
         # Простое разделение по знакам препинания
         sentences = re.split(r'(?<=[.!?])\s+', text)
-        
+
         chunks = []
-        current_chunk = []
-        current_length = 0
-        
+        curr_chunk = []
+        curr_len = 0
+
         for sentence in sentences:
-            sentence_length = len(sentence.split())
-            
-            # Если добавление предложения превысит chunk_size, 
+            sent_len = len(sentence.split())
+
+            # Если добавление предложения превысит chunk_size,
             # сохраняем текущий чанк и начинаем новый
-            if current_length + sentence_length > self.chunk_size and current_chunk:
-                chunks.append(' '.join(current_chunk))
-                current_chunk = [sentence]
-                current_length = sentence_length
+            if (curr_len + sent_len) > (self.chunk_size and curr_chunk):
+                chunks.append(' '.join(curr_chunk))
+                curr_chunk = [sentence]
+                curr_len = sent_len
             else:
-                current_chunk.append(sentence)
-                current_length += sentence_length
-        
+                curr_chunk.append(sentence)
+                curr_len += sent_len
+
         # Добавляем последний чанк
-        if current_chunk:
-            chunks.append(' '.join(current_chunk))
-        
+        if curr_chunk:
+            chunks.append(' '.join(curr_chunk))
+
         self.logger.debug(
             f"Текст разделен на {len(chunks)} чанков (резервный метод)")
         return chunks
-
 
     async def clean_text(self, text: str) -> Dict[str, Any]:
         """
@@ -294,7 +293,9 @@ class DataCleaner:
             return text, {}
 
     @staticmethod
-    def restore_text(cleaned_text: str, mapping: Dict[str, str], ner_groups: List[str]) -> str:
+    def restore_text(cleaned_text: str,
+                     mapping: Dict[str, str],
+                     ner_groups: List[str]) -> str:
         """
         Восстановление очищенного текста
 

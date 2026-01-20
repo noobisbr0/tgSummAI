@@ -304,22 +304,24 @@ def clean_telegram_html(text: str) -> str:
 
     return text
 
-
 async def get_recent_messages_from_storage(
         chat_id: int, limit: int = 15) -> list:
     """
     Получение последних сообщений из файлового хранилища
+    в правильном порядке (от новых к старым)
 
     Args:
         chat_id: ID чата
         limit: Максимальное количество сообщений
 
     Returns:
-        Список сообщений в формате для AI обработки
+        Список сообщений в формате для AI обработки (от новых к старым)
     """
     try:
-        # Получаем сообщения из хранилища
-        stored_messages = message_storage.get_recent_messages(chat_id, limit)
+        # Получаем сообщения из хранилища в обратном порядке
+        stored_messages = message_storage.get_recent_messages_reversed(
+            chat_id, limit
+        )
 
         # Преобразуем в формат для AI обработки
         messages = []
@@ -336,14 +338,14 @@ async def get_recent_messages_from_storage(
             })
 
         logger.debug(
-            f"Получено {
-                len(messages)} сообщений из хранилища для чата {chat_id}")
+            f"Получено {len(messages)} сообщений "
+            f"в обратном порядке для чата {chat_id}"
+        )
         return messages
 
     except Exception as e:
         logger.error(f"Ошибка при получении сообщений из хранилища: {e}")
         return []
-
 # Обновленные команды бота
 
 

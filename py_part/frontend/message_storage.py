@@ -257,3 +257,28 @@ class MessageStorage:
             'storage_dir': str(self.storage_dir),
             'chat_statistics': chat_stats
         }
+
+    def get_recent_messages_reversed(
+            self, chat_id: int, limit: int = 15) -> List[Dict[str, Any]]:
+        """
+        Получение последних сообщений из чата в обратном порядке
+        (от новых к старым)
+
+        Args:
+            chat_id: ID чата
+            limit: Максимальное количество сообщений
+
+        Returns:
+            Последние сообщения в обратном порядке (от новых к старым)
+        """
+        messages = self.load_messages(chat_id)
+        
+        # Возвращаем последние N сообщений в обратном порядке
+        recent_messages = messages[-limit:] if limit < len(messages) else messages
+        recent_messages_reversed = list(reversed(recent_messages))
+        
+        logger.debug(
+            f"Получено {len(recent_messages_reversed)} сообщений "
+            f"в обратном порядке из чата {chat_id}"
+        )
+        return recent_messages_reversed

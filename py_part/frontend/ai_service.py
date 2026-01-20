@@ -89,47 +89,38 @@ class AIService:
         """
         Обработка сообщений с очисткой данных
         Args:
-            messages: Список сообщений
+            messages: Список сообщений (от новых к старым)
 
         Returns:
             tuple: (очищенные_сообщения, общий_маппинг, группы_сущностей)
         """
         formatted_messages = []
-        all_mapping = {}  # {full_pattern: original_word}
+        all_mapping = {}
         all_ner_groups = set()
-
-        for msg in messages:
+        
+        # Если сообщения уже идут от новых к старым, оставляем как есть
+        # Если нет - можно добавить: messages = list(reversed(messages))
+        
+        for i, msg in enumerate(messages):
             if msg.get('text'):
                 sender = msg.get('from', {}).get('first_name', 'Пользователь')
                 original_text = msg['text']
 
                 # Очищаем текст
-                cleaned_result = await \
-                    self.data_cleaner.clean_text(original_text)
+                cleaned_result = await self.data_cleaner.clean_text(original_text)
                 cleaned_text = cleaned_result["cleaned_text"]
 
-                # Сохраняем маппинги для восстановления
-                # Объединяем словари
+                # Сохраняем маппинги
                 all_mapping.update(cleaned_result["mapping"])
-
                 all_ner_groups.update(cleaned_result["ner_groups"])
 
-                # Форматирование под HTML
+                # Форматирование под HTML с порядковым номером
+                # (по убыванию, так как сообщения от новых к старым)
+                order = len(messages) - i
                 formatted_messages.append(
-                    f"<b>{sender}</b>: {self._escape_html(cleaned_text)}"
+                    f"<b>{sender}</b> (сообщение {order}): "
+                    f"{self._escape_html(cleaned_text)}"
                 )
-
-                self.logger.debug(
-                    "Сообщение обработано: "
-                    f"{len(cleaned_result['mapping'])} сущностей"
-                )
-
-        self.logger.info(
-            f"Всего обработано сообщений: {len(formatted_messages)}"
-        )
-        self.logger.info(
-            f"Всего сущностей для восстановления: {len(all_mapping)}"
-        )
 
         return formatted_messages, all_mapping, list(all_ner_groups)
 

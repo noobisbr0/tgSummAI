@@ -26,7 +26,8 @@ py_part/cpp_module/__pycache__/__init__.cpython-312.pyc
 *.conf
 *.json
 *.log
-*.txt
+#*.txt
+*.zip
 *.dockerfile
 fix_pep.py
 TODO

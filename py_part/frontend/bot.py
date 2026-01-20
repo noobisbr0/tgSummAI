@@ -1117,7 +1117,6 @@ async def main_async():
 
 
 def main():
-    """Минимальная версия запуска"""
     try:
         if not TELEGRAM_TOKEN:
             print("❌ Ошибка: TELEGRAM_TOKEN не задан")
@@ -1165,7 +1164,6 @@ if __name__ == "__main__":
     main()
 
 # UNUSED(UNSAFE) CODE BELOW
-
 
 """
 @command_handler

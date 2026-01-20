@@ -304,6 +304,7 @@ def clean_telegram_html(text: str) -> str:
 
     return text
 
+
 async def get_recent_messages_from_storage(
         chat_id: int, limit: int = 15) -> list:
     """

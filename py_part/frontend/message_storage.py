@@ -272,11 +272,12 @@ class MessageStorage:
             Последние сообщения в обратном порядке (от новых к старым)
         """
         messages = self.load_messages(chat_id)
-        
+
         # Возвращаем последние N сообщений в обратном порядке
-        recent_messages = messages[-limit:] if limit < len(messages) else messages
+        recent_messages = messages[-limit:] if limit < len(
+            messages) else messages
         recent_messages_reversed = list(reversed(recent_messages))
-        
+
         logger.debug(
             f"Получено {len(recent_messages_reversed)} сообщений "
             f"в обратном порядке из чата {chat_id}"

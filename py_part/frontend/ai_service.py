@@ -97,17 +97,17 @@ class AIService:
         formatted_messages = []
         all_mapping = {}
         all_ner_groups = set()
-        
+
         # Если сообщения уже идут от новых к старым, оставляем как есть
         # Если нет - можно добавить: messages = list(reversed(messages))
-        
+
         for i, msg in enumerate(messages):
             if msg.get('text'):
                 sender = msg.get('from', {}).get('first_name', 'Пользователь')
-                original_text = msg['text']
+                orig_text = msg['text']
 
                 # Очищаем текст
-                cleaned_result = await self.data_cleaner.clean_text(original_text)
+                cleaned_result = await self.data_cleaner.clean_text(orig_text)
                 cleaned_text = cleaned_result["cleaned_text"]
 
                 # Сохраняем маппинги

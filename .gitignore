@@ -42,3 +42,4 @@ py_part/lib64
 # Repo mix ignore and output
 .repomixignore
 repomix-output.xml
+py_part/pyvenv.cfg

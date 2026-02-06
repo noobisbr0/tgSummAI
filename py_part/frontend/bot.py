@@ -351,6 +351,66 @@ async def get_recent_messages_from_storage(
 
 
 @command_handler
+@send_to_private_chat
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик команды /help с отправкой в личные сообщения"""
+    user = update.effective_user
+    chat = update.effective_chat
+
+    # Проверяем, зарегистрирован ли пользователь
+    user_chat_id = user_data_manager.get_user_chat_id(user.id)
+    is_registered = user_chat_id is not None
+
+    if is_registered:
+        help_text = (
+            f"<b>📘 Справка по командам</b>\n\n"
+            f"<b>Доступные команды:</b>\n\n"
+            f"• <code>/summarize [количество]</code>\n"
+            f"  <i>Получить краткое резюме последних сообщений.</i>\n"
+            f"  Пример: <code>/summarize 30</code>\n\n"
+            f"• <code>/topics [количество]</code>\n"
+            f"  <i>Анализ основных тем обсуждения.</i>\n"
+            f"  Пример: <code>/topics 20</code>\n\n"
+            f"• <code>/export &lt;формат&gt; [количество]</code>\n"
+            f"  <i>Экспорт истории чата в файл.</i>\n"
+            f"  Форматы: <code>text</code>, <code>json</code>, <code>summary</code>\n"
+            f"  Примеры: <code>/export text 50</code>, <code>/export summary</code>\n\n"
+            f"• <code>/my_info</code>\n"
+            f"  <i>Показать информацию о вашем аккаунте и статусе регистрации.</i>\n\n"
+            f"• <code>/help</code>\n"
+            f"  <i>Показать это справочное сообщение.</i>\n\n"
+            f"<b>📌 Важно:</b>\n"
+            f"Результаты команд приходят в <b>личные сообщения</b>.\n"
+            f"Если не приходят — убедитесь, что вы начали диалог с ботом: @{context.bot.username}"
+        )
+    else:
+        help_text = (
+            f"<b>📘 Справка по командам</b>\n\n"
+            f"<b>Доступные команды:</b>\n\n"
+            f"• <code>/start</code>\n"
+            f"  <i>Зарегистрироваться и начать работу с ботом.</i>\n\n"
+            f"• <code>/help</code>\n"
+            f"  <i>Показать это справочное сообщение.</i>\n\n"
+            f"<b>📌 Чтобы использовать остальные команды:</b>\n"
+            f"1. Перейдите в личные сообщения: @{context.bot.username}\n"
+            f"2. Отправьте <code>/start</code>\n"
+            f"3. Вернитесь в этот чат и используйте команды\n\n"
+            f"После регистрации вы получите доступ к:\n"
+            f"• <code>/summarize</code>\n"
+            f"• <code>/topics</code>\n"
+            f"• <code>/export</code>\n"
+            f"• <code>/my_info</code>\n\n"
+            f"Результаты будут приходить в личные сообщения."
+        )
+
+    return {
+        'private_message': help_text,
+        'html': True,
+        'notify_group': True
+    }
+
+
+@command_handler
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /start с регистрацией пользователя"""
     user = update.effective_user
@@ -875,6 +935,43 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode=ParseMode.HTML
     )
 
+@command_handler
+@send_to_private_chat
+async def web_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик команды /web — возвращает команды в формате /cmd@bot для копирования"""
+    user = update.effective_user
+    bot_username = context.bot.username
+
+    if not bot_username:
+        bot_username = "SecureSumBot"  # fallback, если не удалось получить
+
+    # Формируем команды в формате /command@bot
+    commands = [
+        f"/summarize@{bot_username}",
+        f"/topics@{bot_username}",
+        f"/export@{bot_username}",
+        f"/my_info@{bot_username}",
+        f"/help@{bot_username}",
+        f"/start@{bot_username}"
+    ]
+
+    # Объединяем в одну строку, по одной команде на строку
+    commands_text = "\n".join(commands)
+
+    return {
+        'private_message': f"<b>📋 Скопируйте команды:</b>\n\n"
+                           f"<code>/summarize@SecureSumBot</code>\n"
+                           f"<code>/topics@SecureSumBot</code>\n"
+                           f"<code>/export@SecureSumBot</code>\n"
+                           f"<code>/my_info@SecureSumBot</code>\n"
+                           f"<code>/start@SecureSumBot</code>\n"
+                           f"<code>/help@SecureSumBot</code>\n\n"
+                           f"<i>💡 Теперь вы можете вставить их "
+                           f"в интерфейс бота или использовать в других чатах.</i>",
+        'html': True,
+        'notify_group': True
+    }
+
 
 @command_handler
 async def test_notification(
@@ -1048,6 +1145,8 @@ async def main_async():
         application.add_handler(CommandHandler("summarize", summarize))
         application.add_handler(CommandHandler("topics", topics))
         application.add_handler(CommandHandler("export", export_chat))
+        application.add_handler(CommandHandler("help", help_command))
+        application.add_handler(CommandHandler("web", web_command))
         # application.add_handler(CommandHandler("stats", stats))
         # application.add_handler(CommandHandler("clear_history",
         # clear_history))
@@ -1139,6 +1238,8 @@ def main():
         application.add_handler(CommandHandler("summarize", summarize))
         application.add_handler(CommandHandler("topics", topics))
         application.add_handler(CommandHandler("export", export_chat))
+        application.add_handler(CommandHandler("web", web_command))
+        application.add_handler(CommandHandler("help", help_command))
         # application.add_handler(CommandHandler("stats", stats))
         # application.add_handler(CommandHandler("clear_history",
         # clear_history))

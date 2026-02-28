@@ -3,11 +3,10 @@ import logging
 import traceback
 import sys
 import shutil
+from cleanup import ChatDataCleaner
 
 # Добавляем путь к модулям
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from cleanup import ChatDataCleaner
 
 
 def ask_confirmation():

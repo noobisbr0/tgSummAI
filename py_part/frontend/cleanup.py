@@ -5,7 +5,7 @@ import shutil
 
 class ChatDataCleaner:
     """Класс для очистки директории chats_data."""
-    
+
     @staticmethod
     def cleanup_chats_data():
         """
@@ -67,7 +67,8 @@ class ChatDataCleaner:
 
                 # Показываем прогресс
                 if cleared_count % 10 == 0:
-                    print(f"  Очищено {cleared_count}/{len(all_files)} файлов...")
+                    print((f"  Очищено {cleared_count}/"
+                           f"{len(all_files)} файлов..."))
 
             except Exception as e:
                 error_count += 1
@@ -122,7 +123,8 @@ class ChatDataCleaner:
             print("🚫 Операция отменена")
             return False
 
-        response2 = input("Повторите подтверждение (напишите 'удалить'): ").strip()
+        response2 = input(("Повторите подтверждение "
+                           "(напишите 'удалить'): ")).strip()
         if response2 != 'удалить':
             print("🚫 Операция отменена")
             return False

@@ -17,9 +17,6 @@ from telegram.error import TelegramError, BadRequest
 from telegram.constants import ParseMode
 import sys
 import os
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-# Импорт модулей проекта (без try-except)
 from config import (
     TELEGRAM_TOKEN,
     OPENROUTER_API_KEY,
@@ -32,6 +29,8 @@ from config import (
     ALLOWED_USERS,
     ALLOWED_CHATS
 )
+
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 # Константы
 BOT_USERNAME_FALLBACK = "SecureSumBot"
@@ -69,7 +68,10 @@ def command_handler(func):
                 parse_mode=ParseMode.HTML
             )
 
-            error_message = f"Ошибка при выполнении команды /{command_name}:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
+            error_message = (f"Ошибка при выполнении команды "
+                             f"/{command_name}:\n{str(e)}\n"
+                             f"Пользователь: {user.full_name} "
+                             f"(ID: {user.id})\nЧат ID: {chat_id}")
             await NotificationManager.notify_admin(error_message,
                                                    level="ERROR")
 
@@ -96,7 +98,8 @@ def send_to_private_chat(func):
                 else:
                     # Просим отправить /start в личные сообщения
                     await update.message.reply_text(
-                        f"👋 <b>Привет, {html_cleaner.escape_html(user.first_name)}!</b>\n\n"
+                        f"👋 <b>Привет, "
+                        f"{html_cleaner.escape_html(user.first_name)}!</b>\n\n"
                         f"Чтобы использовать команды бота, сначала "
                         f"нужно добавить меня в личные сообщения.\n\n"
                         f"<b>Что сделать:</b>\n"
@@ -165,7 +168,8 @@ def send_to_private_chat(func):
                 logger.error(f"Ошибка при выполнении команды: {e}")
                 # В случае ошибки пробуем отправить уведомление в ЛС
                 try:
-                    error_msg = f"❌ <b>Ошибка при выполнении команды</b>\n\n{str(e)[:200]}"
+                    error_msg = (f"❌ <b>Ошибка при "
+                                 f"выполнении команды</b>\n\n{str(e)[:200]}")
                     await context.bot.send_message(
                         chat_id=user_chat_id,
                         text=error_msg,
@@ -249,17 +253,22 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"  Пример: <code>/topics 20</code>\n\n"
             f"• <code>/export &lt;формат&gt; [количество]</code>\n"
             f"  <i>Экспорт истории чата в файл.</i>\n"
-            f"  Форматы: <code>text</code>, <code>json</code>, <code>summary</code>\n"
-            f"  Примеры: <code>/export text 50</code>, <code>/export summary</code>\n\n"
+            f"  Форматы: <code>text</code>, "
+            f"<code>json</code>, <code>summary</code>\n"
+            f"  Примеры: <code>/export text 50</code>,"
+            f" <code>/export summary</code>\n\n"
             f"• <code>/my_info</code>\n"
-            f"  <i>Показать информацию о вашем аккаунте и статусе регистрации.</i>\n\n"
+            f"  <i>Показать информацию о "
+            f"вашем аккаунте и статусе регистрации.</i>\n\n"
             f"• <code>/help</code>\n"
             f"  <i>Показать это справочное сообщение.</i>\n\n"
             f"• <code>/web</code>\n"
-            f"  <i>Подробнее о команде можно узнать <a href='https://clck.ru/3RYtbn'>здесь</a>.</i>\n\n"
+            f"  <i>Подробнее о команде можно "
+            f"узнать <a href='https://clck.ru/3RYtbn'>здесь</a>.</i>\n\n"
             f"<b>📌 Важно:</b>\n"
             f"Результаты команд приходят в <b>личные сообщения</b>.\n"
-            f"Если не приходят — убедитесь, что вы начали диалог с ботом: @{context.bot.username}"
+            f"Если не приходят — убедитесь, "
+            f"что вы начали диалог с ботом: @{context.bot.username}"
         )
     else:
         help_text = (
@@ -303,7 +312,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 chat.id})")
 
         html_welcome = (
-            f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b> 🎉\n\n"
+            f"<b>Привет, "
+            f"{html_cleaner.escape_html(user.first_name)}!</b> 🎉\n\n"
             f"<b>✅ Вы успешно зарегистрированы!</b>\n"
             f"Теперь я буду отправлять результаты команд в этот диалог.\n\n"
             f"<b>Доступные команды:</b>\n"
@@ -326,7 +336,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if user_chat_id:
             html_welcome = (
-                f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b> 👋\n\n"
+                f"<b>Привет, "
+                f"{html_cleaner.escape_html(user.first_name)}!</b> 👋\n\n"
                 f"<b>✅ Вы уже зарегистрированы!</b>\n"
                 f"Результаты команд"
                 " будут отправляться в ваши личные сообщения.\n\n"
@@ -334,7 +345,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             html_welcome = (
-                f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b>\n\n"
+                f"<b>Привет, "
+                f"{html_cleaner.escape_html(user.first_name)}!</b>\n\n"
                 f"<b>📝 Для использования команд бота:</b>\n"
                 f"1. Перейдите в диалог со мной: @{context.bot.username}\n"
                 f"2. Отправьте <code>/start</code>\n"
@@ -769,7 +781,8 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"<b>👤 Информация о вашем аккаунте</b>\n\n"
             f"<b>Основные данные:</b>\n"
             f"• ID пользователя: <code>{user.id}</code>\n"
-            f"• Имя: <code>{html_cleaner.escape_html(user.first_name)}</code>\n"
+            f"• Имя: <code>"
+            f"{html_cleaner.escape_html(user.first_name)}</code>\n"
             f"• Фамилия: <code>{
                 html_cleaner.escape_html(
                     user.last_name) if user.last_name else '—'}</code>\n"
@@ -787,7 +800,8 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"<b>👤 Информация о вашем аккаунте</b>\n\n"
             f"<b>Основные данные:</b>\n"
             f"• ID пользователя: <code>{user.id}</code>\n"
-            f"• Имя: <code>{html_cleaner.escape_html(user.first_name)}</code>\n"
+            f"• Имя: <code>"
+            f"{html_cleaner.escape_html(user.first_name)}</code>\n"
             f"• Фамилия: <code>{
                 html_cleaner.escape_html(
                     user.last_name) if user.last_name else '—'}</code>\n"
@@ -813,7 +827,7 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @command_handler
 @send_to_private_chat
 async def web_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработчик команды /web — возвращает команды в формате /cmd@bot для копирования"""
+    """Обработчик команды /web"""
     user = update.effective_user
     bot_username = context.bot.username or BOT_USERNAME_FALLBACK
 
@@ -839,7 +853,8 @@ async def web_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                            f"<code>/start@SecureSumBot</code>\n"
                            f"<code>/help@SecureSumBot</code>\n\n"
                            f"<i>💡 Теперь вы можете вставить их "
-                           f"в интерфейс бота или использовать в других чатах.</i>",
+                           f"в интерфейс бота или "
+                           f"использовать в других чатах.</i>",
         'html': True,
         'notify_group': True
     }
@@ -871,7 +886,9 @@ async def test_notification(
         return
 
     # Отправка тестового уведомления
-    test_message = f"Это тестовое уведомление от AI Summary Bot.\nОтправлено пользователем: {user.full_name}"
+    test_message = (f"Это тестовое уведомление от "
+                    f"AI Summary Bot.\nОтправлено "
+                    f"пользователем: {user.full_name}")
 
     notification_sent = await NotificationManager.notify_admin(
         message=test_message,
@@ -908,7 +925,8 @@ async def error_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     update_str = update.to_dict() if update else "Нет данных"
 
     # Формирование сообщения об ошибке
-    error_message = f"Произошла ошибка при обработке запроса:\n{error}\n\nКонтекст:\n{update_str}"
+    error_message = (f"Произошла ошибка при обработке "
+                     f"запроса:\n{error}\n\nКонтекст:\n{update_str}")
 
     # Уведомление администратора
     await NotificationManager.notify_admin(

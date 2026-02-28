@@ -11,13 +11,15 @@ logger = logging.getLogger(__name__)
 class MessageStorage:
     """Класс для хранения сообщений в JSON файлах"""
 
-    def __init__(self, storage_dir: str = "chats_data", max_history_size: int = 1000):
+    def __init__(self, storage_dir: str = "chats_data",
+                 max_history_size: int = 1000):
         """
         Инициализация хранилища сообщений
 
         Args:
             storage_dir: Директория для хранения файлов с сообщениями
-            max_history_size: Максимальное количество сообщений, сохраняемых для чата
+            max_history_size: Максимальное количество сообщений,
+            сохраняемых для чата
         """
         self.storage_dir = Path(storage_dir)
         self.max_history_size = max_history_size
@@ -143,7 +145,8 @@ class MessageStorage:
                 len(recent_messages)} сообщений из чата {chat_id}")
         return recent_messages
 
-    def get_messages_since(self, chat_id: int, hours: int = 24) -> List[Dict[str, Any]]:
+    def get_messages_since(self, chat_id: int,
+                           hours: int = 24) -> List[Dict[str, Any]]:
         """
         Получение сообщений за последние N часов
 

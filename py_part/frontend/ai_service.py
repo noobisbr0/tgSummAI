@@ -15,7 +15,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 class OpenRouterClient:
     """Клиент для выполнения запросов к OpenRouter API."""
-    
+
     def __init__(self, api_key: str, default_model: str):
         self.api_key = api_key
         self.default_model = default_model
@@ -50,7 +50,7 @@ class OpenRouterClient:
                         "https://openrouter.ai/api/v1/chat/completions",
                         headers=headers,
                         json=payload,
-                        timeout=aiohttp.ClientTimeout(total=30)  # Добавлен таймаут
+                        timeout=aiohttp.ClientTimeout(total=30)
                     ) as response:
                         if response.status == 200:
                             result = await response.json()
@@ -69,7 +69,7 @@ class OpenRouterClient:
                                     "Превышен лимит запросов. Повторная "
                                     f"попытка через {wait_time} сек."
                                 )
-                                await asyncio.sleep(wait_time)  # Неблокирующая задержка
+                                await asyncio.sleep(wait_time)
                                 continue
 
                             return f"Ошибка API: {response.status}"
@@ -78,7 +78,7 @@ class OpenRouterClient:
                 logging.error(f"Ошибка при запросе к OpenRouter: {e}")
                 if attempt < max_retries - 1:
                     wait_time = 2 ** attempt
-                    await asyncio.sleep(wait_time)  # Неблокирующая задержка
+                    await asyncio.sleep(wait_time)
                 else:
                     return (
                         "Произошла ошибка при обращении"
@@ -88,7 +88,7 @@ class OpenRouterClient:
 
 class HtmlCleaner:
     """Сервис для очистки и экранирования HTML."""
-    
+
     @staticmethod
     def escape_html(text: str) -> str:
         """
@@ -502,10 +502,14 @@ class AIService:
 
             # Получаем анализ тем (на очищенных данных)
             topics_analysis = await \
-                self.openrouter_client.make_request(api_messages, max_tokens=600)
+                self.openrouter_client.make_request(
+                    api_messages, max_tokens=600
+                )
 
             # Очищаем HTML ответ
-            cleaned_analysis = self.html_cleaner.clean_html_response(topics_analysis)
+            cleaned_analysis = self.html_cleaner.clean_html_response(
+                topics_analysis
+            )
 
             # Восстанавливаем оригинальные сущности
             if all_mapping:
@@ -783,10 +787,14 @@ class AIService:
                 ]
 
                 summary = await \
-                    self.openrouter_client.make_request(api_messages, max_tokens=400)
+                    self.openrouter_client.make_request(
+                        api_messages, max_tokens=400
+                    )
 
                 # Очищаем HTML ответ
-                cleaned_summary = self.html_cleaner.clean_html_response(summary)
+                cleaned_summary = self.html_cleaner.clean_html_response(
+                    summary
+                )
 
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
@@ -845,4 +853,3 @@ class AIService:
                 exc_info=True
             )
             return f"Произошла ошибка при экспорте данных: {str(e)[:200]}"
-        

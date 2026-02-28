@@ -87,11 +87,11 @@ std::string getShortHash(const std::string& word) {
     ss << std::hex << hash_value;
     std::string hash_str = ss.str();
 
-    // Если длина больше 7 символов — обрезаем
+    // Если длина больше 7 символов - обрезаем
     if (hash_str.length() > 7) {
         hash_str = hash_str.substr(0, 7);
     } else {
-        // Если меньше 7 символов — дополняем нулями слева
+        // Если меньше 7 символов - дополняем нулями слева
         hash_str = std::string(7 - hash_str.length(), '0') + hash_str;
     }
 

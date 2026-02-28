@@ -31,7 +31,8 @@ class PerformanceMonitor:
         self.total_execution_time = 0
         self.start_time = time.time()
 
-    def log_api_call(self, method_name: str, success: bool, execution_time: float) -> None:
+    def log_api_call(self, method_name: str,
+                     success: bool, execution_time: float) -> None:
         """Логирование вызова API для конкретного метода"""
         self.api_calls += 1
         if success:
@@ -39,7 +40,8 @@ class PerformanceMonitor:
         else:
             self.failed_calls += 1
         self.total_execution_time += execution_time
-        logger.debug(f"API Call to '{method_name}': success={success}, time={execution_time:.2f}s")
+        logger.debug((f"API Call to '{method_name}': success="
+                      f"{success}, time={execution_time:.2f}s"))
 
     def get_statistics(self) -> dict:
         """Получение статистики производительности"""

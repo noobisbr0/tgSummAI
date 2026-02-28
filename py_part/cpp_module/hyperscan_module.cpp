@@ -13,6 +13,51 @@
 
 namespace py = pybind11;
 
+// --- Константы и глобальные определения ---
+// Вынесено вверх как настройка
+const std::vector<std::string> PATTERNS = {
+    // 0: числа длиной 1-100 (отдельные группы по длине)
+    R"(^\d{1,100}$)",
+    // 1: даты (все форматы в одной группе)
+    R"(^(\d{1,2}[\.\-]\d{1,2}[\.\-]\d{2,4}|\d{1,2}[\.\-]\d{1,2}[\.\-]\d{2})$)",
+    // 2: номера телефонов
+    R"(^\+\d{1,3}(\(\d+\))?[\d\-]*\d+$)",
+    // 3: адреса электронной почты
+    R"(^[^@]+@[^@]+\.[^@]+$)",
+    // 4: числа с минусами в середине (до 10 групп)
+    R"(^\d+(\-\d+){1,10}$)",
+    // 5: даты со слешами
+    R"(^\d{1,2}[/\\]\d{2,4}$)",
+    // 6: координаты (числа с точкой)
+    R"(^\d+\.\d+$)",
+    // 7: строки с точками (до 10 точек)
+    R"(^[^.]*(\.[^.]*){1,10}$)",
+    // 8: строки с числами, -, и слешами
+    R"(^[\d/\-\\]+$)"
+};
+
+const std::vector<std::string> PATTERN_NAMES = {
+    "number", "date", "phone", "email", "dashed_numbers",
+    "slash_date", "coordinate", "dotted_string", "mixed_slash_dash"
+};
+
+// --- Структуры ---
+// структура для хранения информации о совпадении
+struct MatchInfo {
+    int pattern_id;
+    uint64_t from;
+    uint64_t to;
+};
+
+// --- Статические функции ---
+// callback функция для hyperscan
+static int onMatch(unsigned id, unsigned long long from,
+                   unsigned long long to, unsigned flags, void* ctx) {
+    std::vector<MatchInfo>* matches = static_cast<std::vector<MatchInfo>*>(ctx);
+    matches->push_back({ static_cast<int>(id), from, to });
+    return 0;
+}
+
 std::string cleanWord(const std::string& word) {
     if (word.empty()) return word;
     std::string result = word;
@@ -31,24 +76,6 @@ std::string cleanWord(const std::string& word) {
     }
     return result;
 }
-
-// структура для хранения информации о совпадении
-struct MatchInfo {
-    int pattern_id;
-    uint64_t from;
-    uint64_t to;
-};
-
-// callback функция для hyperscan
-static int onMatch(unsigned id, unsigned long long from,
-                   unsigned long long to, unsigned flags, void* ctx) {
-    std::vector<MatchInfo>* matches = static_cast<std::vector<MatchInfo>*>(ctx);
-    matches->push_back({ static_cast<int>(id), from, to });
-    return 0;
-}
-// unable to fix cpplint warning:
-// uint64_t != unsigned long long
-// on linux
 
 // функция для получения хэша (первые 7 цифр)
 std::string getShortHash(const std::string& word) {
@@ -71,7 +98,6 @@ std::string getShortHash(const std::string& word) {
     return hash_str;
 }
 
-
 std::vector<std::string> hyperscan_process(
     const int N,
     const std::vector<std::string>& original_words) {
@@ -89,32 +115,6 @@ std::vector<std::string> hyperscan_process(
         words[i] = cleanWord(original_words[i]);
     }
 
-    std::vector<std::string> patterns = {
-        // 0: числа длиной 1-100 (отдельные группы по длине)
-        R"(^\d{1,100}$)",
-        // 1: даты (все форматы в одной группе)
-        R"(^(\d{1,2}[\.\-]\d{1,2}[\.\-]\d{2,4}|\d{1,2}[\.\-]\d{1,2}[\.\-]\d{2})$)",
-        // 2: номера телефонов
-        R"(^\+\d{1,3}(\(\d+\))?[\d\-]*\d+$)",
-        // 3: адреса электронной почты
-        R"(^[^@]+@[^@]+\.[^@]+$)",
-        // 4: числа с минусами в середине (до 10 групп)
-        R"(^\d+(\-\d+){1,10}$)",
-        // 5: даты со слешами
-        R"(^\d{1,2}[/\\]\d{2,4}$)",
-        // 6: координаты (числа с точкой)
-        R"(^\d+\.\d+$)",
-        // 7: строки с точками (до 10 точек)
-        R"(^[^.]*(\.[^.]*){1,10}$)",
-        // 8: строки с числами, -, и слешами
-        R"(^[\d/\-\\]+$)"
-    };
-
-    std::vector<std::string> pattern_names = {
-        "number", "date", "phone", "email", "dashed_numbers",
-        "slash_date", "coordinate", "dotted_string", "mixed_slash_dash"
-    };
-
     hs_database_t* database = nullptr;
     hs_compile_error_t* compile_err = nullptr;
 
@@ -122,15 +122,15 @@ std::vector<std::string> hyperscan_process(
     std::vector<unsigned int> flags;
     std::vector<unsigned int> ids;
 
-    for (size_t i = 0; i < patterns.size(); ++i) {
-        pattern_ptrs.push_back(patterns[i].c_str());
+    for (size_t i = 0; i < PATTERNS.size(); ++i) {
+        pattern_ptrs.push_back(PATTERNS[i].c_str());
         flags.push_back(HS_FLAG_DOTALL | HS_FLAG_SINGLEMATCH);
         ids.push_back(static_cast<unsigned int>(i));
     }
 
     hs_error_t err = hs_compile_multi(pattern_ptrs.data(),
         flags.data(),
-        ids.data(), static_cast<unsigned int>(patterns.size()),
+        ids.data(), static_cast<unsigned int>(PATTERNS.size()),
         HS_MODE_BLOCK, nullptr, &database, &compile_err);
 
     if (err != HS_SUCCESS) {
@@ -179,12 +179,12 @@ std::vector<std::string> hyperscan_process(
             for (const auto& match : matches) {
                 if (match.pattern_id < 0 ||
                     static_cast<size_t>(match.pattern_id)
-                     >= pattern_names.size()) {
+                     >= PATTERN_NAMES.size()) {
                     continue;
                 }
 
                 std::string pattern_name =
-                    pattern_names[match.pattern_id];
+                    PATTERN_NAMES[match.pattern_id];
                 std::string group_name;
 
                 if (pattern_name == "number") {

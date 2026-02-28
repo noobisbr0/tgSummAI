@@ -4,6 +4,7 @@ import time
 import aiohttp
 import json
 import re
+import asyncio
 from datetime import datetime
 from config import OPENROUTER_API_KEY, OPENROUTER_DEFAULT_MODEL
 
@@ -12,27 +13,24 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 
-class AIService:
-    def __init__(self):
-        self.data_cleaner = DataCleaner(chunk_size=400, overlap=20)
+class OpenRouterClient:
+    """Клиент для выполнения запросов к OpenRouter API."""
+    
+    def __init__(self, api_key: str, default_model: str):
+        self.api_key = api_key
+        self.default_model = default_model
         self.logger = logging.getLogger(__name__)
 
-    async def initialize(self):
-        """Инициализация сервиса"""
-        await self.data_cleaner.initialize()
-        self.logger.info("DataCleaner инициализирован")
-
-    @staticmethod
-    async def _make_openrouter_request(
-            messages, model=None, max_tokens=500,
+    async def make_request(
+            self, messages, model=None, max_tokens=500,
             temperature=0.7, max_retries=3):
         """Выполнение запроса к OpenRouter API"""
         if model is None:
-            model = OPENROUTER_DEFAULT_MODEL
+            model = self.default_model
 
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Authorization": f"Bearer {self.api_key}",
             "HTTP-Referer": "https://your-app-domain.com",
             "X-Title": "AI Summary Bot"
         }
@@ -46,11 +44,13 @@ class AIService:
 
         for attempt in range(max_retries):
             try:
+                # Сессия создается один раз на все попытки
                 async with aiohttp.ClientSession() as session:
                     async with session.post(
                         "https://openrouter.ai/api/v1/chat/completions",
                         headers=headers,
-                        json=payload
+                        json=payload,
+                        timeout=aiohttp.ClientTimeout(total=30)  # Добавлен таймаут
                     ) as response:
                         if response.status == 200:
                             result = await response.json()
@@ -69,7 +69,7 @@ class AIService:
                                     "Превышен лимит запросов. Повторная "
                                     f"попытка через {wait_time} сек."
                                 )
-                                time.sleep(wait_time)
+                                await asyncio.sleep(wait_time)  # Неблокирующая задержка
                                 continue
 
                             return f"Ошибка API: {response.status}"
@@ -78,53 +78,19 @@ class AIService:
                 logging.error(f"Ошибка при запросе к OpenRouter: {e}")
                 if attempt < max_retries - 1:
                     wait_time = 2 ** attempt
-                    time.sleep(wait_time)
+                    await asyncio.sleep(wait_time)  # Неблокирующая задержка
                 else:
                     return (
                         "Произошла ошибка при обращении"
                         " к API. Пожалуйста, попробуйте позже."
                     )
 
-    async def process_messages_with_cleaning(self, messages):
-        """
-        Обработка сообщений с очисткой данных
-        Args:
-            messages: Список сообщений (от новых к старым)
 
-        Returns:
-            tuple: (очищенные_сообщения, общий_маппинг, группы_сущностей)
-        """
-        formatted_messages = []
-        all_mapping = {}
-        all_ner_groups = set()
-
-        # Если сообщения уже идут от новых к старым, оставляем как есть
-        # Если нет - можно добавить: messages = list(reversed(messages))
-
-        for i, msg in enumerate(messages):
-            if msg.get('text'):
-                sender = msg.get('from', {}).get('first_name', 'Пользователь')
-                orig_text = msg['text']
-
-                # Очищаем текст
-                cleaned_result = await self.data_cleaner.clean_text(orig_text)
-                cleaned_text = cleaned_result["cleaned_text"]
-
-                # Сохраняем маппинги
-                all_mapping.update(cleaned_result["mapping"])
-                all_ner_groups.update(cleaned_result["ner_groups"])
-
-                # Форматирование под HTML с порядковым номером
-                # (по убыванию, так как сообщения от новых к старым)
-                order = len(messages) - i
-                formatted_messages.append(
-                    f"<b>{sender}</b> (сообщение {order}): "
-                    f"{self._escape_html(cleaned_text)}"
-                )
-
-        return formatted_messages, all_mapping, list(all_ner_groups)
-
-    def _escape_html(self, text: str) -> str:
+class HtmlCleaner:
+    """Сервис для очистки и экранирования HTML."""
+    
+    @staticmethod
+    def escape_html(text: str) -> str:
         """
         Экранирование HTML символов для Telegram HTML парсера
 
@@ -189,7 +155,8 @@ class AIService:
 
         return text
 
-    def _clean_html_response(self, text: str) -> str:
+    @staticmethod
+    def clean_html_response(text: str) -> str:
         """
         Очистка HTML ответа от ИИ
 
@@ -282,7 +249,64 @@ class AIService:
         cleaned_text = ''.join(result)
 
         # 4. Экранируем оставшиеся символы (но не наши теги)
-        return self._escape_html(cleaned_text)
+        return HtmlCleaner.escape_html(cleaned_text)
+
+
+class AIService:
+    def __init__(self):
+        self.data_cleaner = DataCleaner(chunk_size=400, overlap=20)
+        self.openrouter_client = None
+        self.html_cleaner = HtmlCleaner()
+        self.logger = logging.getLogger(__name__)
+
+    async def initialize(self):
+        """Инициализация сервиса"""
+        await self.data_cleaner.initialize()
+        # Инициализация клиента OpenRouter
+        self.openrouter_client = OpenRouterClient(
+            api_key=OPENROUTER_API_KEY,
+            default_model=OPENROUTER_DEFAULT_MODEL
+        )
+        self.logger.info("DataCleaner и OpenRouterClient инициализированы")
+
+    async def process_messages_with_cleaning(self, messages):
+        """
+        Обработка сообщений с очисткой данных
+        Args:
+            messages: Список сообщений (от новых к старым)
+
+        Returns:
+            tuple: (очищенные_сообщения, общий_маппинг, группы_сущностей)
+        """
+        formatted_messages = []
+        all_mapping = {}
+        all_ner_groups = set()
+
+        # Если сообщения уже идут от новых к старым, оставляем как есть
+        # Если нет - можно добавить: messages = list(reversed(messages))
+
+        for i, msg in enumerate(messages):
+            if msg.get('text'):
+                sender = msg.get('from', {}).get('first_name', 'Пользователь')
+                orig_text = msg['text']
+
+                # Очищаем текст
+                cleaned_result = await self.data_cleaner.clean_text(orig_text)
+                cleaned_text = cleaned_result["cleaned_text"]
+
+                # Сохраняем маппинги
+                all_mapping.update(cleaned_result["mapping"])
+                all_ner_groups.update(cleaned_result["ner_groups"])
+
+                # Форматирование под HTML с порядковым номером
+                # (по убыванию, так как сообщения от новых к старым)
+                order = len(messages) - i
+                formatted_messages.append(
+                    f"<b>{sender}</b> (сообщение {order}): "
+                    f"{self.html_cleaner.escape_html(cleaned_text)}"
+                )
+
+        return formatted_messages, all_mapping, list(all_ner_groups)
 
     async def summarize_text(self, messages):
         """Суммаризация текстовых сообщений с очисткой данных"""
@@ -364,13 +388,12 @@ class AIService:
             ]
 
             # Получаем суммаризацию (на очищенных данных)
-            summary = await self._make_openrouter_request(api_messages)
-            cleaned_summary = self._clean_html_response(summary)
+            summary = await self.openrouter_client.make_request(api_messages)
+            cleaned_summary = self.html_cleaner.clean_html_response(summary)
 
             # Восстанавливаем оригинальные сущности в суммаризации
             if all_mapping:
                 restored_summary = self.data_cleaner.restore_text(
-                    # all_ner_groups теперь не используется в restore_text
                     cleaned_summary, all_mapping, all_ner_groups
                 )
 
@@ -479,10 +502,10 @@ class AIService:
 
             # Получаем анализ тем (на очищенных данных)
             topics_analysis = await \
-                self._make_openrouter_request(api_messages, max_tokens=600)
+                self.openrouter_client.make_request(api_messages, max_tokens=600)
 
             # Очищаем HTML ответ
-            cleaned_analysis = self._clean_html_response(topics_analysis)
+            cleaned_analysis = self.html_cleaner.clean_html_response(topics_analysis)
 
             # Восстанавливаем оригинальные сущности
             if all_mapping:
@@ -751,7 +774,7 @@ class AIService:
 
                 user_prompt = (
                     f"Создай краткое резюме"
-                    " для этих сообщений:\n\n"
+                    f" для этих сообщений:\n\n"
                 ) + "\n\n".join(formatted_messages)
 
                 api_messages = [
@@ -760,10 +783,10 @@ class AIService:
                 ]
 
                 summary = await \
-                    self._make_openrouter_request(api_messages, max_tokens=400)
+                    self.openrouter_client.make_request(api_messages, max_tokens=400)
 
                 # Очищаем HTML ответ
-                cleaned_summary = self._clean_html_response(summary)
+                cleaned_summary = self.html_cleaner.clean_html_response(summary)
 
                 # Восстанавливаем оригинальные сущности
                 if all_mapping:
@@ -822,3 +845,4 @@ class AIService:
                 exc_info=True
             )
             return f"Произошла ошибка при экспорте данных: {str(e)[:200]}"
+        

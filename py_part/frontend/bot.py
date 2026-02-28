@@ -3,7 +3,7 @@ from message_storage import MessageStorage
 from state_manager import StateManager
 from notifications import NotificationManager
 from error_handler import ErrorHandler
-from ai_service import AIService
+from ai_service import AIService, HtmlCleaner
 import os
 import logging
 import asyncio
@@ -19,35 +19,22 @@ import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-# Импорт модулей проекта
-try:
-    from config import (
-        TELEGRAM_TOKEN,
-        OPENROUTER_API_KEY,
-        OPENROUTER_DEFAULT_MODEL,
-        DEFAULT_MESSAGES_COUNT,
-        MAX_MESSAGES_COUNT,
-        LOG_PATH,
-        ADMIN_CHAT_ID,
-        NOTIFICATION_LEVEL,
-        ALLOWED_USERS,
-        ALLOWED_CHATS
-    )
-except ImportError as e:
-    print(f"❌ Ошибка импорта config.py: {e}")
-    # Значения по умолчанию
-    TELEGRAM_TOKEN = ''
-    OPENROUTER_API_KEY = ''
-    OPENROUTER_DEFAULT_MODEL = 'openai/gpt-4-turbo'
-    DEFAULT_MESSAGES_COUNT = 15
-    MAX_MESSAGES_COUNT = 50
-    LOG_PATH = 'logs/bot.log'
-    ADMIN_CHAT_ID = ''
-    NOTIFICATION_LEVEL = 'ERROR'
-    ALLOWED_USERS = []
-    ALLOWED_CHATS = []
+# Импорт модулей проекта (без try-except)
+from config import (
+    TELEGRAM_TOKEN,
+    OPENROUTER_API_KEY,
+    OPENROUTER_DEFAULT_MODEL,
+    DEFAULT_MESSAGES_COUNT,
+    MAX_MESSAGES_COUNT,
+    LOG_PATH,
+    ADMIN_CHAT_ID,
+    NOTIFICATION_LEVEL,
+    ALLOWED_USERS,
+    ALLOWED_CHATS
+)
 
-# Импорт остальных модулей
+# Константы
+BOT_USERNAME_FALLBACK = "SecureSumBot"
 
 # Настройка логирования
 logging.basicConfig(
@@ -57,11 +44,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Инициализация менеджеров и сервисов
 state_manager = StateManager()
-
 message_storage = MessageStorage()
-
 user_data_manager = UserDataManager()
+html_cleaner = HtmlCleaner()
 
 
 def command_handler(func):
@@ -82,10 +69,7 @@ def command_handler(func):
                 parse_mode=ParseMode.HTML
             )
 
-            error_message = f"Ошибка при выполнении команды /{command_name}:\n{
-                str(e)}\nПользователь: {
-                user.full_name} (ID: {
-                user.id})\nЧат ID: {chat_id}"
+            error_message = f"Ошибка при выполнении команды /{command_name}:\n{str(e)}\nПользователь: {user.full_name} (ID: {user.id})\nЧат ID: {chat_id}"
             await NotificationManager.notify_admin(error_message,
                                                    level="ERROR")
 
@@ -112,7 +96,7 @@ def send_to_private_chat(func):
                 else:
                     # Просим отправить /start в личные сообщения
                     await update.message.reply_text(
-                        f"👋 <b>Привет, {user.first_name}!</b>\n\n"
+                        f"👋 <b>Привет, {html_cleaner.escape_html(user.first_name)}!</b>\n\n"
                         f"Чтобы использовать команды бота, сначала "
                         f"нужно добавить меня в личные сообщения.\n\n"
                         f"<b>Что сделать:</b>\n"
@@ -181,9 +165,7 @@ def send_to_private_chat(func):
                 logger.error(f"Ошибка при выполнении команды: {e}")
                 # В случае ошибки пробуем отправить уведомление в ЛС
                 try:
-                    error_msg = f"❌ <b>Ошибка при выполнении команды</b>\n\n{
-                        str(e)[
-                            :200]}"
+                    error_msg = f"❌ <b>Ошибка при выполнении команды</b>\n\n{str(e)[:200]}"
                     await context.bot.send_message(
                         chat_id=user_chat_id,
                         text=error_msg,
@@ -198,111 +180,6 @@ def send_to_private_chat(func):
             raise
 
     return wrapper
-
-
-def escape_html_simple(text: str) -> str:
-    """
-    Простое экранирование HTML символов
-
-    Args:
-        text: Текст для экранирования
-
-    Returns:
-        Экранированный текст
-    """
-    if not text:
-        return text
-
-    # Заменяем только опасные символы, оставляя наши теги
-    # Временная замена наших тегов
-    temp_tags = {
-        '<b>': '__B_OPEN__',
-        '</b>': '__B_CLOSE__',
-        '<i>': '__I_OPEN__',
-        '</i>': '__I_CLOSE__',
-        '<u>': '__U_OPEN__',
-        '</u>': '__U_CLOSE__',
-        '<s>': '__S_OPEN__',
-        '</s>': '__S_CLOSE__',
-        '<code>': '__CODE_OPEN__',
-        '</code>': '__CODE_CLOSE__',
-        '<pre>': '__PRE_OPEN__',
-        '</pre>': '__PRE_CLOSE__'
-    }
-
-    # Сохраняем наши теги
-    for tag, temp in temp_tags.items():
-        text = text.replace(tag, temp)
-
-    # Экранируем HTML символы
-    result = []
-    for char in text:
-        if char == '&':
-            result.append('&amp;')
-        elif char == '<':
-            result.append('&lt;')
-        elif char == '>':
-            result.append('&gt;')
-        elif char == '"':
-            result.append('&quot;')
-        elif char == "'":
-            result.append('&#39;')
-        else:
-            result.append(char)
-
-    text = ''.join(result)
-
-    # Восстанавливаем наши теги
-    for temp, tag in temp_tags.items():
-        text = text.replace(temp, tag)
-
-    # Исправляем двойное экранирование
-    text = text.replace('&amp;amp;', '&amp;')
-
-    return text
-
-
-def clean_telegram_html(text: str) -> str:
-    """
-    Очистка HTML для Telegram - убирает вложенные теги
-
-    Args:
-        text: Текст с HTML
-
-    Returns:
-        Очищенный HTML текст
-    """
-    if not text:
-        return text
-
-    # Убираем экранирование если есть
-    text = text.replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')
-
-    # Убираем вложенные теги
-    tags = ['b', 'i', 'u', 's', 'code', 'pre']
-
-    for tag in tags:
-        open_tag = f'<{tag}>'
-        close_tag = f'</{tag}>'
-
-        # Если есть вложенность
-        open_count = text.count(open_tag)
-        if open_count > 1:
-            # Находим первый открывающий и последний закрывающий
-            first_open = text.find(open_tag)
-            last_close = text.rfind(close_tag)
-
-            if first_open != -1 and last_close != -1:
-                # Извлекаем содержимое между первым и последним тегом
-                content = text[first_open + len(open_tag):last_close]
-                # Убираем все внутренние теги этого типа
-                content = content.replace(open_tag, '').replace(close_tag, '')
-                # Собираем обратно
-                text = text[:first_open] + \
-                    f'<{tag}>{content}</{tag}>' + \
-                    text[last_close + len(close_tag):]
-
-    return text
 
 
 async def get_recent_messages_from_storage(
@@ -347,7 +224,6 @@ async def get_recent_messages_from_storage(
     except Exception as e:
         logger.error(f"Ошибка при получении сообщений из хранилища: {e}")
         return []
-# Обновленные команды бота
 
 
 @command_handler
@@ -425,7 +301,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 chat.id})")
 
         html_welcome = (
-            f"<b>Привет, {escape_html_simple(user.first_name)}!</b> 🎉\n\n"
+            f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b> 🎉\n\n"
             f"<b>✅ Вы успешно зарегистрированы!</b>\n"
             f"Теперь я буду отправлять результаты команд в этот диалог.\n\n"
             f"<b>Доступные команды:</b>\n"
@@ -448,7 +324,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if user_chat_id:
             html_welcome = (
-                f"<b>Привет, {escape_html_simple(user.first_name)}!</b> 👋\n\n"
+                f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b> 👋\n\n"
                 f"<b>✅ Вы уже зарегистрированы!</b>\n"
                 f"Результаты команд"
                 " будут отправляться в ваши личные сообщения.\n\n"
@@ -456,7 +332,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             html_welcome = (
-                f"<b>Привет, {escape_html_simple(user.first_name)}!</b>\n\n"
+                f"<b>Привет, {html_cleaner.escape_html(user.first_name)}!</b>\n\n"
                 f"<b>📝 Для использования команд бота:</b>\n"
                 f"1. Перейдите в диалог со мной: @{context.bot.username}\n"
                 f"2. Отправьте <code>/start</code>\n"
@@ -532,7 +408,7 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
         summary = await ai_service.summarize_text(messages)
 
         # Дополнительная очистка HTML перед отправкой
-        cleaned_summary = clean_telegram_html(summary)
+        cleaned_summary = html_cleaner.clean_html_response(summary)
 
         # Удаляем сообщение о обработке
         await processing_message.delete()
@@ -561,10 +437,8 @@ async def summarize(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except BaseException:
             pass
 
-        error_msg = escape_html_simple(
-            f"Произошла ошибка при создании резюме: {
-                str(e)[
-                    :100]}")
+        error_msg = html_cleaner.escape_html(
+            f"Произошла ошибка при создании резюме: {str(e)[:100]}")
         return {
             'private_message': (
                 f"<b>❌ Ошибка при суммаризации</b>\n\n"
@@ -648,10 +522,8 @@ async def topics(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except BaseException:
             pass
 
-        error_msg = escape_html_simple(
-            f"Произошла ошибка при анализе тем: {
-                str(e)[
-                    :100]}")
+        error_msg = html_cleaner.escape_html(
+            f"Произошла ошибка при анализе тем: {str(e)[:100]}")
         return {
             'private_message': (
                 f"<b>❌ Ошибка при анализе тем</b>\n\n"
@@ -868,7 +740,7 @@ async def export_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except BaseException:
             pass
 
-        error_msg = escape_html_simple(
+        error_msg = html_cleaner.escape_html(
             f"Произошла ошибка при экспорте: {str(e)[:200]}")
         return {
             'private_message': (
@@ -895,9 +767,9 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"<b>👤 Информация о вашем аккаунте</b>\n\n"
             f"<b>Основные данные:</b>\n"
             f"• ID пользователя: <code>{user.id}</code>\n"
-            f"• Имя: <code>{escape_html_simple(user.first_name)}</code>\n"
+            f"• Имя: <code>{html_cleaner.escape_html(user.first_name)}</code>\n"
             f"• Фамилия: <code>{
-                escape_html_simple(
+                html_cleaner.escape_html(
                     user.last_name) if user.last_name else '—'}</code>\n"
             f"• Username: <code>@{user.username if user.username else '—'}"
             "</code>\n\n"
@@ -913,9 +785,9 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"<b>👤 Информация о вашем аккаунте</b>\n\n"
             f"<b>Основные данные:</b>\n"
             f"• ID пользователя: <code>{user.id}</code>\n"
-            f"• Имя: <code>{escape_html_simple(user.first_name)}</code>\n"
+            f"• Имя: <code>{html_cleaner.escape_html(user.first_name)}</code>\n"
             f"• Фамилия: <code>{
-                escape_html_simple(
+                html_cleaner.escape_html(
                     user.last_name) if user.last_name else '—'}</code>\n"
             f"• Username: <code>@{user.username if user.username else '—'}"
             "</code>\n\n"
@@ -935,15 +807,13 @@ async def my_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode=ParseMode.HTML
     )
 
+
 @command_handler
 @send_to_private_chat
 async def web_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /web — возвращает команды в формате /cmd@bot для копирования"""
     user = update.effective_user
-    bot_username = context.bot.username
-
-    if not bot_username:
-        bot_username = "SecureSumBot"  # fallback, если не удалось получить
+    bot_username = context.bot.username or BOT_USERNAME_FALLBACK
 
     # Формируем команды в формате /command@bot
     commands = [
@@ -999,8 +869,7 @@ async def test_notification(
         return
 
     # Отправка тестового уведомления
-    test_message = f"Это тестовое уведомление от AI Summary Bot."
-    f"\nОтправлено пользователем: {user.full_name}"
+    test_message = f"Это тестовое уведомление от AI Summary Bot.\nОтправлено пользователем: {user.full_name}"
 
     notification_sent = await NotificationManager.notify_admin(
         message=test_message,
@@ -1037,8 +906,7 @@ async def error_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     update_str = update.to_dict() if update else "Нет данных"
 
     # Формирование сообщения об ошибке
-    error_message = f"Произошла ошибка при "
-    f"обработке запроса:\n{error}\n\nКонтекст:\n{update_str}"
+    error_message = f"Произошла ошибка при обработке запроса:\n{error}\n\nКонтекст:\n{update_str}"
 
     # Уведомление администратора
     await NotificationManager.notify_admin(
@@ -1147,9 +1015,6 @@ async def main_async():
         application.add_handler(CommandHandler("export", export_chat))
         application.add_handler(CommandHandler("help", help_command))
         application.add_handler(CommandHandler("web", web_command))
-        # application.add_handler(CommandHandler("stats", stats))
-        # application.add_handler(CommandHandler("clear_history",
-        # clear_history))
         application.add_handler(
             CommandHandler(
                 "test_notification",
@@ -1157,7 +1022,7 @@ async def main_async():
         application.add_handler(
             CommandHandler(
                 "my_info",
-                my_info))  # Новая команда
+                my_info))
 
         # Добавляем обработчик всех сообщений для сохранения
         application.add_handler(
@@ -1225,7 +1090,6 @@ def main():
             return
 
         # Инициализируем ai_service
-
         ai_service = AIService()
         asyncio.run(ai_service.initialize())
 
@@ -1240,9 +1104,6 @@ def main():
         application.add_handler(CommandHandler("export", export_chat))
         application.add_handler(CommandHandler("web", web_command))
         application.add_handler(CommandHandler("help", help_command))
-        # application.add_handler(CommandHandler("stats", stats))
-        # application.add_handler(CommandHandler("clear_history",
-        # clear_history))
         application.add_handler(
             CommandHandler(
                 "test_notification",
@@ -1266,102 +1127,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-# UNUSED(UNSAFE) CODE BELOW
-
-"""
-@command_handler
-async def clear_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    chat_id = update.effective_chat.id
-
-    try:
-        # Подтверждение очистки
-        if context.args and context.args[0].lower() == 'confirm':
-            # Очищаем историю
-            success = message_storage.clear_chat_history(chat_id)
-
-            if success:
-                await update.message.reply_text(
-                    f"✅ <b>История чата очищена</b>\n\n"
-                    f"Все сообщения для чата ID: <code>{chat_id}"
-                    "</code> были удалены из хранилища.",
-                    parse_mode=ParseMode.HTML
-                )
-            else:
-                await update.message.reply_text(
-                    "❌ <b>Не удалось очистить историю чата</b>",
-                    parse_mode=ParseMode.HTML
-                )
-        else:
-            # Запрос подтверждения
-            await update.message.reply_text(
-                f"⚠️ <b>ВНИМАНИЕ: Очистка истории чата</b>\n\n"
-                f"Вы собираетесь удалить "
-                "<b>все сохраненные сообщения</b> для этого чата.\n\n"
-                f"<b>Это действие необратимо!</b>\n\n"
-                f"Для подтверждения используйте команду:\n"
-                f"<code>/clear_history confirm</code>\n\n"
-                f"Чат ID: <code>{chat_id}</code>",
-                parse_mode=ParseMode.HTML
-            )
-
-    except Exception as e:
-        logger.error(f"Ошибка при выполнении команды /clear_history: {e}")
-        await update.message.reply_text(
-            "<b>❌ Ошибка</b>\n\n<i>Произошла ошибка при очистке истории.</i>",
-            parse_mode=ParseMode.HTML
-        )
-"""
-
-"""
-@command_handler
-async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    chat_id = update.effective_chat.id
-
-    try:
-        # Получаем статистику хранилища
-        storage_stats = message_storage.get_statistics()
-
-        # Получаем статистику для текущего чата
-        chat_messages = message_storage.load_messages(chat_id)
-        chat_message_count = len(chat_messages)
-
-        # Получаем статистику пользователей
-        user_stats = user_data_manager.get_statistics()
-
-        # Формируем HTML сообщение
-        stats_message = (
-            f"<b>📊 Статистика системы</b>\n\n"
-            f"<b>Хранилище сообщений:</b>\n"
-            f"• Всего чатов: <code>{storage_stats['total_chats']}</code>\n"
-            f"• Всего сообщений: "
-            f"<code>{storage_stats['total_messages']}</code>\n"
-            f"• Текущий чат: <code>{chat_message_count}</code> сообщений\n\n"
-            f"<b>Пользователи:</b>\n"
-            f"• Зарегистрировано: <code>{user_stats['total_users']}</code>\n"
-            f"• Вы: "
-            f"<code>{'✅'
-            if user_data_manager.user_exists(user.id)
-            else '❌'}</code>\n\n"
-            f"<b>Система:</b>\n"
-            f"• Чат ID: <code>{chat_id}</code>\n"
-            f"• Ваш ID: <code>{user.id}</code>\n\n"
-            f"<i>Используйте <code>/my_info</code> для "
-            "подробной информации о вашем аккаунте.</i>"
-        )
-
-        await update.message.reply_text(
-            stats_message,
-            parse_mode=ParseMode.HTML
-        )
-
-    except Exception as e:
-        logger.error(f"Ошибка при выполнении команды /stats: {e}")
-        await update.message.reply_text(
-            "<b>❌ Ошибка</b>\n\n<i>Произошла "
-            "ошибка при получении статистики.</i>",
-            parse_mode=ParseMode.HTML
-        )
-"""

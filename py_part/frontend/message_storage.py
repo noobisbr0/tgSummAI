@@ -11,18 +11,20 @@ logger = logging.getLogger(__name__)
 class MessageStorage:
     """Класс для хранения сообщений в JSON файлах"""
 
-    def __init__(self, storage_dir: str = "chats_data"):
+    def __init__(self, storage_dir: str = "chats_data", max_history_size: int = 1000):
         """
         Инициализация хранилища сообщений
 
         Args:
             storage_dir: Директория для хранения файлов с сообщениями
+            max_history_size: Максимальное количество сообщений, сохраняемых для чата
         """
         self.storage_dir = Path(storage_dir)
+        self.max_history_size = max_history_size
         self.storage_dir.mkdir(exist_ok=True)
         logger.info(
             f"MessageStorage инициализирован. Директория: {
-                self.storage_dir}")
+                self.storage_dir}, Макс. размер истории: {max_history_size}")
 
     def _get_chat_file_path(self, chat_id: int) -> Path:
         """Получение пути к файлу чата"""
@@ -111,9 +113,9 @@ class MessageStorage:
 
         messages.append(message)
 
-        # Ограничиваем размер истории (сохраняем последние 1000 сообщений)
-        if len(messages) > 1000:
-            messages = messages[-1000:]
+        # Ограничиваем размер истории (сохраняем последние N сообщений)
+        if len(messages) > self.max_history_size:
+            messages = messages[-self.max_history_size:]
 
         # Сохраняем обратно
         return self.save_messages(chat_id, messages)
@@ -141,29 +143,30 @@ class MessageStorage:
                 len(recent_messages)} сообщений из чата {chat_id}")
         return recent_messages
 
-    def get_messages_last_24h(self, chat_id: int) -> List[Dict[str, Any]]:
+    def get_messages_since(self, chat_id: int, hours: int = 24) -> List[Dict[str, Any]]:
         """
-        Получение сообщений за последние 24 часа
+        Получение сообщений за последние N часов
 
         Args:
             chat_id: ID чата
+            hours: Количество часов
 
         Returns:
-            Сообщения за последние 24 часа
+            Сообщения за последние N часов
         """
         messages = self.load_messages(chat_id)
 
-        # Фильтруем сообщения за последние 24 часа
-        twenty_four_hours_ago = datetime.now().timestamp() - 86400
+        # Фильтруем сообщения
+        cutoff_timestamp = datetime.now().timestamp() - (hours * 3600)
 
         recent_messages = [
             msg for msg in messages
-            if self._get_message_timestamp(msg) >= twenty_four_hours_ago
+            if self._get_message_timestamp(msg) >= cutoff_timestamp
         ]
 
         logger.debug(
             f"Получено {len(recent_messages)} сообщений"
-            f" за последние 24 часа из чата {chat_id}")
+            f" за последние {hours} часа из чата {chat_id}")
         return recent_messages
 
     def clear_chat_history(self, chat_id: int) -> bool:
@@ -191,6 +194,8 @@ class MessageStorage:
     def get_all_chat_ids(self) -> List[int]:
         """
         Получение списка всех чатов, для которых есть сохраненные сообщения
+        TODO: Этот метод может быть неэффективным при большом количестве чатов.
+        В будущем стоит рассмотреть асинхронный сбор или индексацию.
 
         Returns:
             Список ID чатов

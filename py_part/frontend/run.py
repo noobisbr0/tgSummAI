@@ -7,100 +7,7 @@ import shutil
 # Добавляем путь к модулям
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-
-def clean_chats_data_directory():
-    """
-    Очистка директории chats_data перед запуском бота.
-    Удаляет все содержимое файлов, но оставляет структуру директории.
-    """
-    chats_data_dir = "chats_data"
-    absolute_path = os.path.abspath(chats_data_dir)
-
-    if not os.path.exists(absolute_path):
-        print(
-            f"⚠️  Директория {absolute_path} не "
-            "существует. Будет создана автоматически.")
-        return True
-
-    try:
-        # Проверяем, что это действительно наша директория (дополнительная
-        # безопасность)
-        if not os.path.isdir(absolute_path):
-            print(f"❌ {absolute_path} не является директорией")
-            return False
-
-        # Получаем список всех файлов
-        all_files = []
-        for root, dirs, files in os.walk(absolute_path):
-            for file in files:
-                file_path = os.path.join(root, file)
-                all_files.append(file_path)
-
-        if not all_files:
-            print(f"✅ Директория {absolute_path} уже пуста")
-            return True
-
-        print(
-            f"🧹 Найдено {
-                len(all_files)} файлов для очистки в {absolute_path}")
-
-        # Счетчики для статистики
-        cleared_count = 0
-        error_count = 0
-
-        # Очищаем содержимое каждого файла
-        for file_path in all_files:
-            try:
-                # Открываем файл в режиме записи (очищает содержимое)
-                with open(file_path, 'w', encoding='utf-8') as f:
-                    f.write('')  # Записываем пустую строку
-                cleared_count += 1
-
-                # Логируем каждый очищенный файл
-                if cleared_count <= 10:  # Показываем первые 10 файлов
-                    file_name = os.path.basename(file_path)
-                    print(f"  ↳ Очищен: {file_name}")
-
-            except Exception as e:
-                error_count += 1
-                print(f"  ⚠️  Ошибка при очистке {file_path}: {e}")
-                # Продолжаем очистку других файлов
-
-        # Удаляем пустые поддиректории
-        for root, dirs, files in os.walk(absolute_path, topdown=False):
-            for dir_name in dirs:
-                dir_path = os.path.join(root, dir_name)
-                try:
-                    # Проверяем, пустая ли директория
-                    if not os.listdir(dir_path):
-                        os.rmdir(dir_path)
-                        print(f"  ↳ Удалена пустая директория: {dir_path}")
-                except Exception as e:
-                    print(
-                        f"  ⚠️  Ошибка при удалении директории {dir_path}:"
-                        f" {e}")
-
-        # Статистика
-        print(f"\n📊 Статистика очистки:")
-        print(f"  • Всего файлов: {len(all_files)}")
-        print(f"  • Успешно очищено: {cleared_count}")
-        print(f"  • Ошибок: {error_count}")
-
-        if error_count == 0:
-            print(f"✅ Директория {absolute_path} успешно очищена!")
-        else:
-            print(
-                f"⚠️  Директория {absolute_path} "
-                f"очищена с ошибками ({error_count} ошибок)")
-
-        return True
-
-    except Exception as e:
-        print(
-            "❌ Критическая ошибка при "
-            f"очистке директории {absolute_path}: {e}")
-        traceback.print_exc()
-        return False
+from cleanup import ChatDataCleaner
 
 
 def ask_confirmation():
@@ -125,8 +32,6 @@ def ask_confirmation():
             return False
         else:
             print("Пожалуйста, введите 'да' или 'нет'")
-
-# Проверка конфигурации перед запуском
 
 
 def check_config():
@@ -156,8 +61,6 @@ NOTIFICATION_LEVEL=ERROR
 """)
     return False
 
-# Создание необходимых директорий
-
 
 def create_directories():
     """Создание необходимых директорий для работы бота"""
@@ -183,7 +86,7 @@ if __name__ == "__main__":
         if len(sys.argv) > 1 and sys.argv[1] == "--clean":
             print("\n🔧 Режим очистки включен")
             if ask_confirmation():
-                if clean_chats_data_directory():
+                if ChatDataCleaner.cleanup_chats_data():
                     print("\n✅ Очистка завершена. Запускаю бота...")
                 else:
                     print("\n❌ Очистка не удалась. Выход.")

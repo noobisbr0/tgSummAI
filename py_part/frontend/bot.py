@@ -255,6 +255,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"  <i>Показать информацию о вашем аккаунте и статусе регистрации.</i>\n\n"
             f"• <code>/help</code>\n"
             f"  <i>Показать это справочное сообщение.</i>\n\n"
+            f"• <code>/web</code>\n"
+            f"  <i>Подробнее о команде можно узнать <a href='https://clck.ru/3RYtbn'>здесь</a>.</i>\n\n"
             f"<b>📌 Важно:</b>\n"
             f"Результаты команд приходят в <b>личные сообщения</b>.\n"
             f"Если не приходят — убедитесь, что вы начали диалог с ботом: @{context.bot.username}"

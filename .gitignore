@@ -43,3 +43,4 @@ py_part/lib64
 .repomixignore
 repomix-output.xml
 py_part/pyvenv.cfg
+py_part/frontend/sumBot.conf
